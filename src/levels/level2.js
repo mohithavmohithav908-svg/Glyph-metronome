@@ -1,0 +1,15 @@
+/**
+ * Level 2 Foundation: High-pressure Eroding Wind Finale.
+ * Prepared for future moving desert winds, shifting tempos, and crystal balancing.
+ */
+export const level2 = Object.freeze({
+  id: 2,
+  code: "II",
+  name: "II — Eroding Wind Finale",
+  subtitle: "Tempest Monolith Court",
+  baseBpm: 96,
+  hasErodingWinds: true,
+  playerSpawn: { x: 640, y: 552 },
+  metronomeConfig: { centerX: 640, pivotY: 582, bpm: 96 },
+  crystalSpawn: { x: 640, y: 398 },
+});

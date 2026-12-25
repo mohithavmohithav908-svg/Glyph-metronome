@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0734 – Glyph Metronome</title>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Main responsive canvas stage -->
+    <canvas
+      id="game-canvas"
+      width="1280"
+      height="720"
+      aria-label="G0734 Glyph Metronome game canvas"
+    ></canvas>
+
+    <!-- Atmospheric vignette overlay -->
+    <div class="vignette-overlay" aria-hidden="true"></div>
+
+    <!-- HUD Foundation (visible during PLAYING / PAUSED preview) -->
+    <header id="hud" class="hud hidden" aria-label="Game status">
+      <div class="hud-group">
+        <div class="hud-card">
+          <span class="hud-label">COURT</span>
+          <span id="hud-level" class="hud-value">I — Monolith Court</span>
+        </div>
+        <div class="hud-card">
+          <span class="hud-label">CADENCE</span>
+          <span id="hud-tempo" class="hud-value">72 BPM</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-group-center">
+        <div class="hud-card hud-card-accent">
+          <span class="hud-label">PAYLOAD</span>
+          <span id="hud-crystal" class="hud-value">STABLE</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-group-right">
+        <div class="hud-card">
+          <span class="hud-label">STATE</span>
+          <span id="hud-state" class="hud-value">PLAYING</span>
+        </div>
+        <button id="btn-pause" class="hud-button" type="button" title="Pause (Esc)">
+          &#10074;&#10074;
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Menu Overlay -->
+    <section id="menu-screen" class="overlay-screen" aria-label="Main menu">
+      <div class="monolith-panel">
+        <div class="glyph-crest" aria-hidden="true">&#9671; &#10022; &#9671;</div>
+        <p class="eyebrow">G0734 &bull; MONOLITH ARCHIVE</p>
+        <h1 class="game-title">GLYPH METRONOME</h1>
+        <p class="game-subtitle">
+          Keep the cadence. Steady the crystal. Outlast the silent sandstone courts.
+        </p>
+
+        <nav class="menu-actions" aria-label="Primary navigation">
+          <button id="btn-play" class="glyph-button glyph-button-primary" type="button">
+            ENTER COURT
+          </button>
+          <button id="btn-level-select" class="glyph-button" type="button">
+            SELECT COURT
+          </button>
+        </nav>
+
+        <footer class="menu-footer">
+          <span>MILESTONE 1 &bull; FOUNDATION</span>
+          <span>HTML5 CANVAS &bull; NO ENGINE</span>
+        </footer>
+      </div>
+    </section>
+
+    <!-- Level Select Overlay -->
+    <section id="level-select-screen" class="overlay-screen hidden" aria-label="Level selection">
+      <div class="monolith-panel monolith-panel-wide">
+        <div class="glyph-crest" aria-hidden="true">&#9670; &#9472;&#9472; &#9670;</div>
+        <p class="eyebrow">SELECT MONOLITH COURT</p>
+        <h2 class="section-title">CHAMBER ARCHIVES</h2>
+
+        <div id="level-list" class="level-grid">
+          <button class="level-card" type="button" data-level="1">
+            <span class="level-index">COURT I</span>
+            <span class="level-name">Introductory Sandstone Court</span>
+            <span class="level-desc">
+              Two-node metronome foundation &amp; calm air. No active eroding desert winds.
+            </span>
+          </button>
+          <button class="level-card" type="button" data-level="2">
+            <span class="level-index">COURT II</span>
+            <span class="level-name">Eroding Wind Finale</span>
+            <span class="level-desc">
+              High-pressure court prepared for desert winds, shifting tempos &amp; crystal balance.
+            </span>
+          </button>
+        </div>
+
+        <div class="panel-actions">
+          <button id="btn-back-to-menu" class="glyph-button" type="button">
+            RETURN
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Status Overlay (Paused / Future State Foundation) -->
+    <section id="status-screen" class="overlay-screen hidden" aria-label="Game state overlay">
+      <div class="monolith-panel">
+        <div class="glyph-crest" aria-hidden="true">&#9651; &#9671; &#9661;</div>
+        <p id="status-eyebrow" class="eyebrow">COURT SUSPENDED</p>
+        <h2 id="status-title" class="section-title">PAUSED</h2>
+        <p id="status-message" class="game-subtitle">
+          Gameplay mechanics will be introduced in later milestones.
+        </p>
+
+        <div class="menu-actions">
+          <button id="btn-status-primary" class="glyph-button glyph-button-primary" type="button">
+            RESUME
+          </button>
+          <button id="btn-status-menu" class="glyph-button" type="button">
+            MAIN MENU
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
