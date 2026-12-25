@@ -1,3 +1,5 @@
+import { COURT_BOUNDS } from "./collision.js";
+
 /**
  * Rendering foundation for G0734 – Glyph Metronome.
  * Uses a logical 1280x720 coordinate space scaled responsively to the viewport.
@@ -105,6 +107,7 @@ export class Renderer {
     this._drawDistantMesas(ctx);
     this._drawMonolithObelisks(ctx, time, beatPulse);
     this._drawCourtFloor(ctx);
+    this._drawCourtBoundaries(ctx, beatPulse);
 
     if (showEntities && entities) {
       if (entities.player) {
@@ -280,6 +283,38 @@ export class Renderer {
       ctx.lineTo(x + (x - VIRTUAL_WIDTH * 0.5) * 0.14, VIRTUAL_HEIGHT);
       ctx.stroke();
     }
+  }
+
+  _drawCourtBoundaries(ctx, beatPulse = 0) {
+    const { left, right, top, bottom } = COURT_BOUNDS;
+    const edgeAlpha = 0.22 + beatPulse * 0.1;
+
+    ctx.save();
+    ctx.strokeStyle = `rgba(201, 157, 102, ${edgeAlpha})`;
+    ctx.lineWidth = 1.5;
+
+    // Subtle left and right monolith boundary lines framing the playable court
+    ctx.beginPath();
+    ctx.moveTo(left, top + 60);
+    ctx.lineTo(left, bottom);
+    ctx.moveTo(right, top + 60);
+    ctx.lineTo(right, bottom);
+    ctx.stroke();
+
+    // Small carved boundary corner brackets at the court floor
+    ctx.strokeStyle = "rgba(217, 141, 59, 0.38)";
+    ctx.lineWidth = 2;
+    const bracket = 18;
+    ctx.beginPath();
+    ctx.moveTo(left, bottom - bracket);
+    ctx.lineTo(left, bottom);
+    ctx.lineTo(left + bracket, bottom);
+    ctx.moveTo(right, bottom - bracket);
+    ctx.lineTo(right, bottom);
+    ctx.lineTo(right - bracket, bottom);
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   _drawDust(ctx, hasWinds) {

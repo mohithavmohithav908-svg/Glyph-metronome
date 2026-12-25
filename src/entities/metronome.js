@@ -1,3 +1,10 @@
+import {
+  COURT_BOUNDS,
+  isPointInCircle,
+  resolvePairSeparation,
+  resolveTrackBoundary,
+} from "../systems/collision.js";
+
 export const MIN_BPM = 40;
 export const MAX_BPM = 160;
 export const BPM_STEP = 4;
@@ -60,6 +67,9 @@ export class Metronome {
         armLength: 146,
         visualScale: 1,
         pulse: 0,
+        boundaryHit: null,
+        hitMinFlash: 0,
+        hitMaxFlash: 0,
       },
       {
         id: "right",
@@ -71,6 +81,9 @@ export class Metronome {
         armLength: 146,
         visualScale: 1,
         pulse: 0,
+        boundaryHit: null,
+        hitMinFlash: 0,
+        hitMaxFlash: 0,
       },
     ];
   }
@@ -158,6 +171,9 @@ export class Metronome {
     let bestDistSq = hitRadius * hitRadius;
 
     for (const node of this.nodes) {
+      if (!isPointInCircle(worldX, worldY, node.x, this.trackY, hitRadius)) {
+        continue;
+      }
       const dx = worldX - node.x;
       const dy = worldY - this.trackY;
       const distSq = dx * dx + dy * dy;
@@ -185,6 +201,26 @@ export class Metronome {
     return null;
   }
 
+  _applyTrackBounds(node, desiredX) {
+    const result = resolveTrackBoundary(
+      desiredX,
+      node.minX,
+      node.maxX,
+      this.weightRadius,
+      COURT_BOUNDS
+    );
+    node.targetX = result.x;
+    node.boundaryHit = result.side;
+
+    if (result.hitMin) {
+      node.hitMinFlash = Math.max(node.hitMinFlash, 0.9);
+    }
+    if (result.hitMax) {
+      node.hitMaxFlash = Math.max(node.hitMaxFlash, 0.9);
+    }
+    return result;
+  }
+
   _handleKeyboard(dt, input) {
     if (input.wasKeyPressed("Digit1")) {
       this.selectedNodeId = "left";
@@ -206,11 +242,7 @@ export class Metronome {
     }
 
     if (direction !== 0) {
-      activeNode.targetX = clamp(
-        activeNode.targetX + direction * this.keyboardSpeed * dt,
-        activeNode.minX,
-        activeNode.maxX
-      );
+      this._applyTrackBounds(activeNode, activeNode.targetX + direction * this.keyboardSpeed * dt);
     }
   }
 
@@ -231,7 +263,7 @@ export class Metronome {
           this.dragOffsetX = targetNode.x - pointer.x;
         } else {
           this.dragOffsetX = 0;
-          targetNode.targetX = clamp(pointer.x, targetNode.minX, targetNode.maxX);
+          this._applyTrackBounds(targetNode, pointer.x);
         }
       }
     }
@@ -239,8 +271,7 @@ export class Metronome {
     if (this.draggedNodeId) {
       const draggedNode = this.getNodeById(this.draggedNodeId);
       if (draggedNode) {
-        const nextX = pointer.x + this.dragOffsetX;
-        draggedNode.targetX = clamp(nextX, draggedNode.minX, draggedNode.maxX);
+        this._applyTrackBounds(draggedNode, pointer.x + this.dragOffsetX);
       }
     }
 
@@ -305,10 +336,38 @@ export class Metronome {
     const blend = 1 - Math.exp(-this.smoothingRate * dt);
 
     for (const node of this.nodes) {
+      const targetCheck = resolveTrackBoundary(
+        node.targetX,
+        node.minX,
+        node.maxX,
+        this.weightRadius,
+        COURT_BOUNDS
+      );
+      node.targetX = targetCheck.x;
+
       node.x += (node.targetX - node.x) * blend;
       if (Math.abs(node.targetX - node.x) < 0.05) {
         node.x = node.targetX;
       }
+
+      const posCheck = resolveTrackBoundary(
+        node.x,
+        node.minX,
+        node.maxX,
+        this.weightRadius,
+        COURT_BOUNDS
+      );
+      node.x = posCheck.x;
+      if (posCheck.hitMin) {
+        node.boundaryHit = "min";
+      } else if (posCheck.hitMax) {
+        node.boundaryHit = "max";
+      } else {
+        node.boundaryHit = null;
+      }
+
+      node.hitMinFlash = Math.max(0, node.hitMinFlash - dt * 3.2);
+      node.hitMaxFlash = Math.max(0, node.hitMaxFlash - dt * 3.2);
 
       const isDragged = this.draggedNodeId === node.id;
       const isHovered = this.hoveredNodeId === node.id;
@@ -318,6 +377,8 @@ export class Metronome {
       node.visualScale += (targetScale - node.visualScale) * Math.min(1, dt * 14);
       node.pulse = Math.max(0, node.pulse + dt * 4);
     }
+
+    resolvePairSeparation(this.nodes[0], this.nodes[1], this.weightRadius * 2);
   }
 
   render(ctx) {
@@ -368,13 +429,33 @@ export class Metronome {
       4
     );
 
-    // Outer end-stops
-    for (const endX of [railLeft - 8, railRight - 8]) {
-      ctx.fillStyle = "#322318";
-      ctx.strokeStyle = "rgba(201, 157, 102, 0.62)";
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(endX, trackY - 18, 16, 36);
-      ctx.strokeRect(endX, trackY - 18, 16, 36);
+    // Outer end-stops with collision limit flash feedback
+    const leftNode = this.nodes[0];
+    const rightNode = this.nodes[1];
+    const stopFlashes = [
+      { x: railLeft - 8, flash: leftNode?.hitMinFlash ?? 0 },
+      { x: railRight - 8, flash: rightNode?.hitMaxFlash ?? 0 },
+    ];
+    for (const stop of stopFlashes) {
+      ctx.fillStyle = stop.flash > 0.05
+        ? `rgba(186, 82, 48, ${0.45 + stop.flash * 0.45})`
+        : "#322318";
+      ctx.strokeStyle = stop.flash > 0.05
+        ? `rgba(255, 198, 128, ${0.7 + stop.flash * 0.3})`
+        : "rgba(201, 157, 102, 0.62)";
+      ctx.lineWidth = stop.flash > 0.05 ? 2.2 : 1.5;
+      ctx.fillRect(stop.x, trackY - 18, 16, 36);
+      ctx.strokeRect(stop.x, trackY - 18, 16, 36);
+    }
+
+    // Inner central divider wall contact flash bars
+    if ((leftNode?.hitMaxFlash ?? 0) > 0.04) {
+      ctx.fillStyle = `rgba(232, 118, 64, ${leftNode.hitMaxFlash * 0.85})`;
+      ctx.fillRect(this.centerX - this.centerGap - 4, trackY - 17, 6, 34);
+    }
+    if ((rightNode?.hitMinFlash ?? 0) > 0.04) {
+      ctx.fillStyle = `rgba(232, 118, 64, ${rightNode.hitMinFlash * 0.85})`;
+      ctx.fillRect(this.centerX + this.centerGap - 2, trackY - 17, 6, 34);
     }
 
     // Center glyph diamond synchronized with beat pulse
@@ -515,6 +596,26 @@ export class Metronome {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+
+      // Boundary contact rim highlight on the facing edge when at a track limit
+      if (node.hitMinFlash > 0.05) {
+        ctx.strokeStyle = `rgba(255, 168, 102, ${node.hitMinFlash})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(node.x, trackY - r);
+        ctx.lineTo(node.x - r, trackY);
+        ctx.lineTo(node.x, trackY + r);
+        ctx.stroke();
+      }
+      if (node.hitMaxFlash > 0.05) {
+        ctx.strokeStyle = `rgba(255, 168, 102, ${node.hitMaxFlash})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(node.x, trackY - r);
+        ctx.lineTo(node.x + r, trackY);
+        ctx.lineTo(node.x, trackY + r);
+        ctx.stroke();
+      }
 
       // Inner carved node label (L / R)
       ctx.fillStyle = "#160f09";
