@@ -2,6 +2,7 @@ import { InputManager } from "./systems/input.js";
 import { Renderer } from "./systems/rendering.js";
 import { AudioEngine } from "./systems/audio.js";
 import { ObjectiveSystem } from "./systems/objectives.js";
+import { LevelManager } from "./systems/levelManager.js";
 import { GameState, StateManager } from "./systems/state.js";
 import { Player } from "./entities/player.js";
 import { BPM_STEP, Metronome } from "./entities/metronome.js";
@@ -9,8 +10,6 @@ import { Crystal } from "./entities/crystal.js";
 import { PlatformSystem } from "./entities/platform.js";
 import { level1 } from "./levels/level1.js";
 import { level2 } from "./levels/level2.js";
-
-const LEVELS = [level1, level2];
 
 /**
  * Core Game controller orchestrating the loop, states, level loading,
@@ -25,9 +24,12 @@ export class Game {
       screenToWorld: (clientX, clientY) => this.renderer.screenToWorld(clientX, clientY),
     });
     this.state = new StateManager(GameState.MAIN_MENU);
+    this.levelManager = new LevelManager([level1, level2]);
 
-    this.levels = LEVELS;
-    this.currentLevel = level1;
+    this.levels = this.levelManager.getLevels();
+    this.currentLevel = this.levelManager.getCurrentLevel();
+    this.transitionTimer = 0;
+    this.transitionFadeTimer = null;
 
     this.entities = {
       player: new Player(level1.playerSpawn),
@@ -90,8 +92,13 @@ export class Game {
       btnMute: document.getElementById("btn-mute"),
       btnPause: document.getElementById("btn-pause"),
       btnStatusPrimary: document.getElementById("btn-status-primary"),
+      btnStatusSecondary: document.getElementById("btn-status-secondary"),
       btnStatusMenu: document.getElementById("btn-status-menu"),
       levelList: document.getElementById("level-list"),
+      transitionOverlay: document.getElementById("transition-overlay"),
+      transitionEyebrow: document.getElementById("transition-eyebrow"),
+      transitionTitle: document.getElementById("transition-title"),
+      transitionSubtitle: document.getElementById("transition-subtitle"),
     };
   }
 
@@ -103,12 +110,14 @@ export class Game {
 
     this.ui.btnPlay?.addEventListener("click", () => {
       this.audio.unlock();
-      this.loadLevel(1);
-      this.state.setState(GameState.PLAYING);
+      if (this.loadLevel(1, { showTransition: true })) {
+        this.state.setState(GameState.PLAYING);
+      }
     });
 
     this.ui.btnLevelSelect?.addEventListener("click", () => {
       this.audio.unlock();
+      this._syncLevelSelectUI();
       this.state.setState(GameState.LEVEL_SELECT);
     });
 
@@ -151,23 +160,39 @@ export class Game {
     this.ui.btnStatusPrimary?.addEventListener("click", () => {
       if (this.state.is(GameState.PAUSED)) {
         this.state.setState(GameState.PLAYING);
+      } else if (this.state.is(GameState.LEVEL_COMPLETE)) {
+        const nextLevel = this.levelManager.getNextLevel(this.currentLevel.id);
+        const targetId = nextLevel ? nextLevel.id : this.currentLevel.id;
+        if (this.loadLevel(targetId, { showTransition: true })) {
+          this.state.setState(GameState.PLAYING);
+        }
       } else {
-        this.loadLevel(this.currentLevel.id);
+        if (this.loadLevel(this.currentLevel.id, { showTransition: true })) {
+          this.state.setState(GameState.PLAYING);
+        }
+      }
+    });
+
+    this.ui.btnStatusSecondary?.addEventListener("click", () => {
+      if (this.loadLevel(this.currentLevel.id, { showTransition: true })) {
         this.state.setState(GameState.PLAYING);
       }
     });
 
     this.ui.btnStatusMenu?.addEventListener("click", () => {
+      this._syncLevelSelectUI();
       this.state.setState(GameState.MAIN_MENU);
     });
 
     this.ui.levelList?.addEventListener("click", (event) => {
       const card = event.target.closest("[data-level]");
       if (!card) return;
-      this.audio.unlock();
       const levelId = Number(card.getAttribute("data-level"));
-      this.loadLevel(levelId);
-      this.state.setState(GameState.PLAYING);
+      if (!this.levelManager.isUnlocked(levelId)) return;
+      this.audio.unlock();
+      if (this.loadLevel(levelId, { showTransition: true })) {
+        this.state.setState(GameState.PLAYING);
+      }
     });
   }
 
@@ -191,18 +216,89 @@ export class Game {
     this._updateObjectivesHUD();
   }
 
-  loadLevel(levelId) {
-    const level = this.levels.find((entry) => entry.id === levelId) ?? level1;
+  loadLevel(levelId, { showTransition = false } = {}) {
+    const result = this.levelManager.selectLevel(levelId);
+    if (!result.ok || !result.level) {
+      return false;
+    }
+
+    const level = result.level;
     this.currentLevel = level;
     this.introDismissed = false;
+    this.beatPopTimer = 0;
+
     this.entities.player.reset(level.playerSpawn);
     this.entities.metronome.configure(level.metronomeConfig);
     this.entities.platforms.configure(level.platforms ?? []);
     this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
     this.entities.crystal.reset(level.crystalSpawn);
     this.objectives.configure(level.objectives ?? null);
+
     this._updateHUD();
     this._syncIntroBanner(this.state.getState());
+    this._syncLevelSelectUI();
+
+    if (showTransition) {
+      this._showLevelTransition(level);
+    }
+
+    return true;
+  }
+
+  _showLevelTransition(level) {
+    if (!this.ui.transitionOverlay) return;
+
+    if (this.transitionFadeTimer !== null) {
+      clearTimeout(this.transitionFadeTimer);
+      this.transitionFadeTimer = null;
+    }
+
+    if (this.ui.transitionEyebrow) {
+      this.ui.transitionEyebrow.textContent = `ENTERING COURT ${level.id} / ${this.levels.length}`;
+    }
+    if (this.ui.transitionTitle) {
+      this.ui.transitionTitle.textContent = level.name;
+    }
+    if (this.ui.transitionSubtitle) {
+      this.ui.transitionSubtitle.textContent = level.subtitle;
+    }
+
+    this.ui.transitionOverlay.classList.remove("hidden");
+    requestAnimationFrame(() => {
+      this.ui.transitionOverlay?.classList.add("visible");
+    });
+
+    this.transitionFadeTimer = window.setTimeout(() => {
+      this.ui.transitionOverlay?.classList.remove("visible");
+      this.transitionFadeTimer = window.setTimeout(() => {
+        this.ui.transitionOverlay?.classList.add("hidden");
+        this.transitionFadeTimer = null;
+      }, 260);
+    }, 900);
+  }
+
+  _syncLevelSelectUI() {
+    if (!this.ui.levelList) return;
+    const summaries = this.levelManager.getLevelSummaries();
+
+    for (const summary of summaries) {
+      const card = this.ui.levelList.querySelector(`[data-level="${summary.id}"]`);
+      if (!card) continue;
+
+      card.classList.toggle("locked", !summary.unlocked);
+      card.classList.toggle("completed", summary.completed);
+      card.disabled = !summary.unlocked;
+      card.setAttribute("aria-disabled", String(!summary.unlocked));
+
+      const statusBadge = card.querySelector(`[data-status-for="${summary.id}"]`);
+      if (statusBadge) {
+        statusBadge.textContent = summary.completed
+          ? "COMPLETED"
+          : summary.unlocked
+            ? "AVAILABLE"
+            : "LOCKED";
+      }
+    }
   }
 
   _syncIntroBanner(currentState) {
@@ -312,6 +408,8 @@ export class Game {
 
       if (outcomeCheck.justResolved) {
         if (outcomeCheck.outcome === "WIN") {
+          this.levelManager.completeLevel(this.currentLevel.id);
+          this._syncLevelSelectUI();
           this.state.setState(GameState.LEVEL_COMPLETE);
         } else if (outcomeCheck.outcome === "LOSE") {
           this.state.setState(GameState.GAME_OVER);
@@ -503,6 +601,9 @@ export class Game {
       "hidden",
       currentState !== GameState.LEVEL_SELECT
     );
+    if (currentState === GameState.LEVEL_SELECT) {
+      this._syncLevelSelectUI();
+    }
 
     const showHud =
       currentState === GameState.PLAYING || currentState === GameState.PAUSED;
@@ -510,19 +611,23 @@ export class Game {
     this.ui.controlsHint?.classList.toggle("hidden", currentState !== GameState.PLAYING);
     this._syncIntroBanner(currentState);
 
+    const nextLevel = this.levelManager.getNextLevel(this.currentLevel.id);
     const statusConfig = {
       [GameState.PAUSED]: {
         eyebrow: "COURT SUSPENDED",
         title: "PAUSED",
-        message: "Press Resume or Esc to return to the sandstone court preview.",
+        message: "Press Resume or Esc to return to the sandstone court.",
         primary: "RESUME",
+        secondary: null,
       },
       [GameState.LEVEL_COMPLETE]: {
         eyebrow: "CADENCE ALIGNED",
         title: "COURT COMPLETE",
-        message:
-          "All three monolith glyphs are sealed. The crystal rests steady in the silent court.",
-        primary: "REPLAY",
+        message: nextLevel
+          ? `All three glyphs are sealed. ${nextLevel.name} is now unlocked.`
+          : "All three monolith glyphs are sealed. The crystal rests steady in the silent court.",
+        primary: nextLevel ? `CONTINUE TO COURT ${nextLevel.code}` : "REPLAY",
+        secondary: nextLevel ? `REPLAY COURT ${this.currentLevel.code}` : null,
         outcomeClass: "outcome-win",
       },
       [GameState.GAME_OVER]: {
@@ -531,6 +636,7 @@ export class Game {
         message:
           "The crystal lingered too long at the beam's edge. Steady it with Q / E and try again.",
         primary: "RETRY",
+        secondary: null,
         outcomeClass: "outcome-lose",
       },
       [GameState.CAMPAIGN_COMPLETE]: {
@@ -538,6 +644,7 @@ export class Game {
         title: "CAMPAIGN COMPLETE",
         message: "Both monolith courts have been stabilized.",
         primary: "RESTART",
+        secondary: null,
       },
     };
 
@@ -554,6 +661,14 @@ export class Game {
       if (this.ui.statusTitle) this.ui.statusTitle.textContent = config.title;
       if (this.ui.statusMessage) this.ui.statusMessage.textContent = config.message;
       if (this.ui.btnStatusPrimary) this.ui.btnStatusPrimary.textContent = config.primary;
+      if (this.ui.btnStatusSecondary) {
+        if (config.secondary) {
+          this.ui.btnStatusSecondary.textContent = config.secondary;
+          this.ui.btnStatusSecondary.classList.remove("hidden");
+        } else {
+          this.ui.btnStatusSecondary.classList.add("hidden");
+        }
+      }
     } else {
       this.ui.statusScreen?.classList.add("hidden");
     }
@@ -561,6 +676,10 @@ export class Game {
 
   dispose() {
     this.stop();
+    if (this.transitionFadeTimer !== null) {
+      clearTimeout(this.transitionFadeTimer);
+      this.transitionFadeTimer = null;
+    }
     window.removeEventListener("resize", this._handleResize);
     this.input.dispose();
     this.audio.dispose();

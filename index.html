@@ -149,17 +149,23 @@
 
         <div id="level-list" class="level-grid">
           <button class="level-card" type="button" data-level="1">
-            <span class="level-index">COURT I</span>
+            <div class="level-card-top">
+              <span class="level-index">COURT I</span>
+              <span class="level-status" data-status-for="1">AVAILABLE</span>
+            </div>
             <span class="level-name">Introductory Sandstone Court</span>
             <span class="level-desc">
-              Two-node metronome foundation &amp; calm air. No active eroding desert winds.
+              Two-node metronome training &amp; calm air. No active eroding desert winds.
             </span>
           </button>
-          <button class="level-card" type="button" data-level="2">
-            <span class="level-index">COURT II</span>
+          <button class="level-card locked" type="button" data-level="2" disabled aria-disabled="true">
+            <div class="level-card-top">
+              <span class="level-index">COURT II</span>
+              <span class="level-status" data-status-for="2">LOCKED</span>
+            </div>
             <span class="level-name">Eroding Wind Finale</span>
             <span class="level-desc">
-              High-pressure court prepared for desert winds, shifting tempos &amp; crystal balance.
+              Complete Court I to unlock this high-pressure chamber archive.
             </span>
           </button>
         </div>
@@ -186,12 +192,24 @@
           <button id="btn-status-primary" class="glyph-button glyph-button-primary" type="button">
             RESUME
           </button>
+          <button id="btn-status-secondary" class="glyph-button hidden" type="button">
+            REPLAY COURT
+          </button>
           <button id="btn-status-menu" class="glyph-button" type="button">
             MAIN MENU
           </button>
         </div>
       </div>
     </section>
+
+    <!-- Smooth Level Transition Overlay -->
+    <div id="transition-overlay" class="transition-overlay hidden" aria-hidden="true">
+      <div class="transition-card">
+        <span id="transition-eyebrow" class="eyebrow">ENTERING CHAMBER</span>
+        <h2 id="transition-title" class="section-title">I — Monolith Court</h2>
+        <p id="transition-subtitle" class="transition-subtitle">Introductory Sandstone Court</p>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="src/main.js"></script>

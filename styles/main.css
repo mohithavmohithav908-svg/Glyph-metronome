@@ -691,6 +691,81 @@ body {
   transition: border-color 160ms ease, transform 140ms ease, background 160ms ease;
 }
 
+.level-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.level-status {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  padding: 2px 7px;
+  border: 1px solid rgba(217, 141, 59, 0.45);
+  color: var(--glyph-amber);
+  background: rgba(46, 31, 20, 0.72);
+}
+
+.level-card.completed .level-status {
+  border-color: rgba(138, 232, 215, 0.55);
+  color: #8ae8d7;
+  background: rgba(24, 52, 48, 0.68);
+}
+
+.level-card.locked {
+  opacity: 0.52;
+  cursor: not-allowed;
+  border-color: rgba(201, 157, 102, 0.18);
+  background: rgba(18, 12, 9, 0.72);
+}
+
+.level-card.locked:hover,
+.level-card.locked:focus-visible {
+  transform: none;
+  border-color: rgba(201, 157, 102, 0.18);
+  background: rgba(18, 12, 9, 0.72);
+}
+
+.level-card.locked .level-status {
+  border-color: rgba(168, 134, 104, 0.32);
+  color: var(--bone-dim);
+  background: rgba(24, 18, 14, 0.75);
+}
+
+.transition-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(7, 5, 4, 0.88);
+  z-index: 30;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+
+.transition-overlay.visible {
+  opacity: 1;
+}
+
+.transition-card {
+  text-align: center;
+  padding: 28px 36px;
+  border-top: 1px solid rgba(201, 157, 102, 0.45);
+  border-bottom: 1px solid rgba(201, 157, 102, 0.45);
+  background: rgba(18, 12, 8, 0.76);
+}
+
+.transition-subtitle {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--bone-dim);
+}
+
 .level-card:hover,
 .level-card:focus-visible {
   outline: none;
