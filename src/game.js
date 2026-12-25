@@ -1,8 +1,9 @@
 import { InputManager } from "./systems/input.js";
 import { Renderer } from "./systems/rendering.js";
+import { AudioEngine } from "./systems/audio.js";
 import { GameState, StateManager } from "./systems/state.js";
 import { Player } from "./entities/player.js";
-import { Metronome } from "./entities/metronome.js";
+import { BPM_STEP, Metronome } from "./entities/metronome.js";
 import { Crystal } from "./entities/crystal.js";
 import { level1 } from "./levels/level1.js";
 import { level2 } from "./levels/level2.js";
@@ -17,6 +18,7 @@ export class Game {
   constructor(canvas) {
     this.canvas = canvas;
     this.renderer = new Renderer(canvas);
+    this.audio = new AudioEngine();
     this.input = new InputManager(canvas, {
       screenToWorld: (clientX, clientY) => this.renderer.screenToWorld(clientX, clientY),
     });
@@ -30,6 +32,9 @@ export class Game {
       metronome: new Metronome(level1.metronomeConfig),
       crystal: new Crystal(level1.crystalSpawn),
     };
+
+    this.entities.metronome.setBeatListener((beat) => this._handleBeat(beat));
+    this.beatPopTimer = 0;
 
     this.elapsedTime = 0;
     this.lastFrameTime = 0;
@@ -46,6 +51,8 @@ export class Game {
       hud: document.getElementById("hud"),
       hudLevel: document.getElementById("hud-level"),
       hudTempo: document.getElementById("hud-tempo"),
+      hudBeatCount: document.getElementById("hud-beat-count"),
+      hudBeatPips: Array.from(document.querySelectorAll("#hud-beat-pips .beat-pip")),
       hudWeights: document.getElementById("hud-weights"),
       hudCrystal: document.getElementById("hud-crystal"),
       hudState: document.getElementById("hud-state"),
@@ -59,6 +66,9 @@ export class Game {
       btnPlay: document.getElementById("btn-play"),
       btnLevelSelect: document.getElementById("btn-level-select"),
       btnBackToMenu: document.getElementById("btn-back-to-menu"),
+      btnTempoDown: document.getElementById("btn-tempo-down"),
+      btnTempoUp: document.getElementById("btn-tempo-up"),
+      btnMute: document.getElementById("btn-mute"),
       btnPause: document.getElementById("btn-pause"),
       btnStatusPrimary: document.getElementById("btn-status-primary"),
       btnStatusMenu: document.getElementById("btn-status-menu"),
@@ -73,16 +83,37 @@ export class Game {
     this.state.onChange((nextState) => this._syncUI(nextState));
 
     this.ui.btnPlay?.addEventListener("click", () => {
+      this.audio.unlock();
       this.loadLevel(1);
       this.state.setState(GameState.PLAYING);
     });
 
     this.ui.btnLevelSelect?.addEventListener("click", () => {
+      this.audio.unlock();
       this.state.setState(GameState.LEVEL_SELECT);
     });
 
     this.ui.btnBackToMenu?.addEventListener("click", () => {
       this.state.setState(GameState.MAIN_MENU);
+    });
+
+    this.ui.btnTempoDown?.addEventListener("click", () => {
+      this.audio.unlock();
+      this.adjustTempo(-BPM_STEP);
+    });
+
+    this.ui.btnTempoUp?.addEventListener("click", () => {
+      this.audio.unlock();
+      this.adjustTempo(BPM_STEP);
+    });
+
+    this.ui.btnMute?.addEventListener("click", () => {
+      this.audio.unlock();
+      const muted = this.audio.toggleMute();
+      this.ui.btnMute.classList.toggle("muted", muted);
+      this.ui.btnMute.setAttribute("aria-pressed", String(muted));
+      this.ui.btnMute.title = muted ? "Unmute Audio" : "Mute Audio";
+      this.ui.btnMute.textContent = muted ? "✕" : "♪";
     });
 
     this.ui.btnPause?.addEventListener("click", () => {
@@ -109,10 +140,22 @@ export class Game {
     this.ui.levelList?.addEventListener("click", (event) => {
       const card = event.target.closest("[data-level]");
       if (!card) return;
+      this.audio.unlock();
       const levelId = Number(card.getAttribute("data-level"));
       this.loadLevel(levelId);
       this.state.setState(GameState.PLAYING);
     });
+  }
+
+  adjustTempo(delta) {
+    this.entities.metronome.adjustBpm(delta);
+    this._updateTempoHUD();
+  }
+
+  _handleBeat(beat) {
+    this.audio.playTick(beat.isAccent);
+    this.beatPopTimer = 0.14;
+    this._updateBeatHUD(beat);
   }
 
   loadLevel(levelId) {
@@ -180,11 +223,38 @@ export class Game {
     }
 
     if (isPlaying) {
+      if (this.input.pointer.justPressed || this.input.justPressed.size > 0) {
+        this.audio.unlock();
+      }
+
+      if (
+        this.input.wasKeyPressed("ArrowUp") ||
+        this.input.wasKeyPressed("KeyW") ||
+        this.input.wasKeyPressed("Equal") ||
+        this.input.wasKeyPressed("BracketRight")
+      ) {
+        this.adjustTempo(BPM_STEP);
+      } else if (
+        this.input.wasKeyPressed("ArrowDown") ||
+        this.input.wasKeyPressed("KeyS") ||
+        this.input.wasKeyPressed("Minus") ||
+        this.input.wasKeyPressed("BracketLeft")
+      ) {
+        this.adjustTempo(-BPM_STEP);
+      }
+
       this.entities.player.update(dt, this.input);
       this.entities.metronome.update(dt, this.input);
       this.entities.crystal.update(dt, this.elapsedTime);
       this.renderer.setCursor(this.entities.metronome.getDesiredCursor());
       this._updateWeightsHUD();
+
+      if (this.beatPopTimer > 0) {
+        this.beatPopTimer = Math.max(0, this.beatPopTimer - dt);
+        if (this.beatPopTimer === 0) {
+          this.ui.hudBeatCount?.classList.remove("beat-pop");
+        }
+      }
     } else {
       this.entities.metronome.cancelInteraction();
       this.renderer.setCursor("default");
@@ -208,6 +278,30 @@ export class Game {
     });
   }
 
+  _updateTempoHUD() {
+    if (this.ui.hudTempo) {
+      this.ui.hudTempo.textContent = `${this.entities.metronome.getBpm()} BPM`;
+    }
+  }
+
+  _updateBeatHUD(beatState = this.entities.metronome.getBeatState()) {
+    if (this.ui.hudBeatCount) {
+      this.ui.hudBeatCount.textContent = String(beatState.beatCount).padStart(2, "0");
+      if (beatState.beatCount > 0) {
+        this.ui.hudBeatCount.classList.add("beat-pop");
+      } else {
+        this.ui.hudBeatCount.classList.remove("beat-pop");
+      }
+    }
+
+    for (const pip of this.ui.hudBeatPips) {
+      const pipIndex = Number(pip.getAttribute("data-beat"));
+      const isActive = beatState.beatInMeasure === pipIndex;
+      pip.classList.toggle("active", isActive);
+      pip.classList.toggle("accent", isActive && pipIndex === 1);
+    }
+  }
+
   _updateWeightsHUD() {
     if (!this.ui.hudWeights) return;
     const [left, right] = this.entities.metronome.getNormalizedWeights();
@@ -220,9 +314,8 @@ export class Game {
     if (this.ui.hudLevel) {
       this.ui.hudLevel.textContent = this.currentLevel.name;
     }
-    if (this.ui.hudTempo) {
-      this.ui.hudTempo.textContent = `${this.currentLevel.baseBpm} BPM`;
-    }
+    this._updateTempoHUD();
+    this._updateBeatHUD();
     this._updateWeightsHUD();
     if (this.ui.hudCrystal) {
       this.ui.hudCrystal.textContent = "STABLE";
@@ -294,5 +387,6 @@ export class Game {
     this.stop();
     window.removeEventListener("resize", this._handleResize);
     this.input.dispose();
+    this.audio.dispose();
   }
 }

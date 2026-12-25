@@ -88,6 +88,7 @@ export class Renderer {
   renderScene({ time, level, entities, showEntities }) {
     const { ctx } = this;
     const { dpr, width, height, scale, offsetX, offsetY } = this.viewport;
+    const beatPulse = showEntities && entities?.metronome ? entities.metronome.beatPulse : 0;
 
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -100,9 +101,9 @@ export class Renderer {
     ctx.translate(offsetX, offsetY);
     ctx.scale(scale, scale);
 
-    this._drawSkyAndEclipse(ctx, time, level);
+    this._drawSkyAndEclipse(ctx, time, level, beatPulse);
     this._drawDistantMesas(ctx);
-    this._drawMonolithObelisks(ctx, time);
+    this._drawMonolithObelisks(ctx, time, beatPulse);
     this._drawCourtFloor(ctx);
 
     if (showEntities && entities) {
@@ -122,7 +123,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawSkyAndEclipse(ctx, time, level) {
+  _drawSkyAndEclipse(ctx, time, level, beatPulse = 0) {
     const isWindCourt = Boolean(level?.hasErodingWinds);
     const sky = ctx.createLinearGradient(0, 0, 0, VIRTUAL_HEIGHT);
     if (isWindCourt) {
@@ -141,10 +142,15 @@ export class Renderer {
     // Faint eclipsed desert sun behind central obelisk axis
     const cx = VIRTUAL_WIDTH * 0.5;
     const cy = 225;
-    const pulse = 1 + Math.sin(time * 0.7) * 0.025;
+    const pulse = 1 + Math.sin(time * 0.7) * 0.025 + beatPulse * 0.06;
 
     const halo = ctx.createRadialGradient(cx, cy, 46, cx, cy, 240 * pulse);
-    halo.addColorStop(0, isWindCourt ? "rgba(186, 86, 48, 0.34)" : "rgba(217, 141, 59, 0.28)");
+    halo.addColorStop(
+      0,
+      isWindCourt
+        ? `rgba(186, 86, 48, ${0.34 + beatPulse * 0.14})`
+        : `rgba(217, 141, 59, ${0.28 + beatPulse * 0.14})`
+    );
     halo.addColorStop(0.5, "rgba(120, 74, 38, 0.1)");
     halo.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = halo;
@@ -188,8 +194,8 @@ export class Renderer {
     ctx.fill();
   }
 
-  _drawMonolithObelisks(ctx, time) {
-    const glow = 0.42 + Math.sin(time * 1.4) * 0.14;
+  _drawMonolithObelisks(ctx, time, beatPulse = 0) {
+    const glow = Math.min(1, 0.42 + Math.sin(time * 1.4) * 0.12 + beatPulse * 0.48);
 
     const obelisks = [
       { x: 170, topY: 165, width: 76, height: 425 },

@@ -1,17 +1,29 @@
+export const MIN_BPM = 40;
+export const MAX_BPM = 160;
+export const BPM_STEP = 4;
+
 function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max);
 }
 
 /**
  * Two-node ancient metronome mechanism with movable pendulum weights
- * sliding along a bounded horizontal glyph track.
+ * synchronized to a time-based rhythmic cycle.
  */
 export class Metronome {
   constructor({ centerX = 640, pivotY = 582, bpm = 72 } = {}) {
     this.centerX = centerX;
     this.pivotY = pivotY;
     this.trackY = pivotY - 22;
-    this.bpm = bpm;
+    this.bpm = clamp(bpm, MIN_BPM, MAX_BPM);
+
+    this.beatsPerMeasure = 4;
+    this.beatProgress = 0; // Normalized 0..1 position inside current beat
+    this.beatCount = 0;
+    this.beatPulse = 0; // Decaying 1..0 pulse envelope triggered each beat
+    this.lastBeatWasAccent = false;
+    this.pulseRings = [];
+    this.onBeat = null;
 
     this.trackHalfSpan = 360;
     this.centerGap = 56;
@@ -24,7 +36,6 @@ export class Metronome {
     this.hoveredNodeId = null;
     this.draggedNodeId = null;
     this.dragOffsetX = 0;
-    this.phase = 0;
 
     this._buildNodes();
   }
@@ -68,13 +79,53 @@ export class Metronome {
     this.centerX = config.centerX ?? this.centerX;
     this.pivotY = config.pivotY ?? this.pivotY;
     this.trackY = this.pivotY - 22;
-    this.bpm = config.bpm ?? this.bpm;
+    this.bpm = clamp(config.bpm ?? this.bpm, MIN_BPM, MAX_BPM);
+    this.beatProgress = 0;
+    this.beatCount = 0;
+    this.beatPulse = 0;
+    this.lastBeatWasAccent = false;
+    this.pulseRings = [];
     this.selectedNodeId = "left";
     this.hoveredNodeId = null;
     this.draggedNodeId = null;
     this.dragOffsetX = 0;
-    this.phase = 0;
     this._buildNodes();
+  }
+
+  setBeatListener(listener) {
+    this.onBeat = typeof listener === "function" ? listener : null;
+  }
+
+  /**
+   * Adjust tempo without resetting normalized beat phase so timing stays smooth.
+   */
+  setBpm(nextBpm) {
+    const clamped = clamp(Math.round(nextBpm), MIN_BPM, MAX_BPM);
+    if (clamped === this.bpm) return this.bpm;
+    this.bpm = clamped;
+    return this.bpm;
+  }
+
+  adjustBpm(delta) {
+    return this.setBpm(this.bpm + delta);
+  }
+
+  getBpm() {
+    return this.bpm;
+  }
+
+  getBeatState() {
+    const beatInMeasure =
+      this.beatCount === 0 ? 0 : ((this.beatCount - 1) % this.beatsPerMeasure) + 1;
+    return {
+      bpm: this.bpm,
+      beatCount: this.beatCount,
+      beatInMeasure,
+      beatsPerMeasure: this.beatsPerMeasure,
+      beatProgress: this.beatProgress,
+      beatPulse: this.beatPulse,
+      isAccent: this.lastBeatWasAccent,
+    };
   }
 
   cancelInteraction() {
@@ -179,7 +230,6 @@ export class Metronome {
         if (hitWeight && hitWeight.id === targetNode.id) {
           this.dragOffsetX = targetNode.x - pointer.x;
         } else {
-          // Clicking directly on a track segment jumps target smoothly to cursor
           this.dragOffsetX = 0;
           targetNode.targetX = clamp(pointer.x, targetNode.minX, targetNode.maxX);
         }
@@ -200,14 +250,57 @@ export class Metronome {
     }
   }
 
+  _advanceRhythm(dt) {
+    const beatsPerSecond = this.bpm / 60;
+    this.beatProgress += dt * beatsPerSecond;
+
+    // Trigger exact time-based beats even if a frame was long
+    while (this.beatProgress >= 1) {
+      this.beatProgress -= 1;
+      this.beatCount += 1;
+      const beatInMeasure = ((this.beatCount - 1) % this.beatsPerMeasure) + 1;
+      const isAccent = beatInMeasure === 1;
+
+      this.beatPulse = 1;
+      this.lastBeatWasAccent = isAccent;
+      this.pulseRings.push({
+        radius: 16,
+        maxRadius: isAccent ? 128 : 88,
+        alpha: isAccent ? 0.78 : 0.48,
+        isAccent,
+      });
+
+      this.onBeat?.({
+        beatCount: this.beatCount,
+        beatInMeasure,
+        beatsPerMeasure: this.beatsPerMeasure,
+        isAccent,
+        bpm: this.bpm,
+      });
+    }
+
+    // Smooth decay envelope for beat illumination
+    const decayRate = Math.max(3.6, beatsPerSecond * 2.8);
+    this.beatPulse = Math.max(0, this.beatPulse - decayRate * dt);
+
+    // Update expanding beat rings
+    for (let i = this.pulseRings.length - 1; i >= 0; i -= 1) {
+      const ring = this.pulseRings[i];
+      ring.radius += (ring.isAccent ? 190 : 145) * dt;
+      ring.alpha = Math.max(0, ring.alpha - 1.45 * dt);
+      if (ring.alpha <= 0 || ring.radius >= ring.maxRadius) {
+        this.pulseRings.splice(i, 1);
+      }
+    }
+  }
+
   update(dt, input) {
     if (input) {
       this._handlePointer(input);
       this._handleKeyboard(dt, input);
     }
 
-    const beatsPerSecond = this.bpm / 60;
-    this.phase += dt * beatsPerSecond * Math.PI;
+    this._advanceRhythm(dt);
 
     const blend = 1 - Math.exp(-this.smoothingRate * dt);
 
@@ -231,22 +324,49 @@ export class Metronome {
     const railLeft = this.centerX - this.trackHalfSpan;
     const railRight = this.centerX + this.trackHalfSpan;
     const trackY = this.trackY;
+    const beatGlow = this.beatPulse;
+    const continuousBeat = this.beatCount + this.beatProgress;
+    // Cosine wave reaches its peak at each integer beat strike
+    const swingWave = Math.cos(continuousBeat * Math.PI);
 
     ctx.save();
 
+    // Expanding beat pulse rings from the center glyph
+    for (const ring of this.pulseRings) {
+      ctx.strokeStyle = ring.isAccent
+        ? `rgba(244, 189, 114, ${ring.alpha})`
+        : `rgba(217, 141, 59, ${ring.alpha * 0.85})`;
+      ctx.lineWidth = ring.isAccent ? 2.5 : 1.6;
+      ctx.beginPath();
+      ctx.arc(this.centerX, trackY, ring.radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     // Base sandstone rail housing
     ctx.fillStyle = "#1b130d";
-    ctx.strokeStyle = "rgba(201, 157, 102, 0.42)";
+    ctx.strokeStyle = `rgba(201, 157, 102, ${0.42 + beatGlow * 0.28})`;
     ctx.lineWidth = 2;
     ctx.fillRect(railLeft, trackY - 9, railRight - railLeft, 18);
     ctx.strokeRect(railLeft, trackY - 9, railRight - railLeft, 18);
 
-    // Center divider monolith stop between the two tracks
+    // Subtle beat progress fill bar along the central divider
     ctx.fillStyle = "#2f2116";
-    ctx.strokeStyle = "rgba(217, 141, 59, 0.65)";
+    ctx.strokeStyle = `rgba(217, 141, 59, ${0.65 + beatGlow * 0.35})`;
     ctx.lineWidth = 1.6;
     ctx.fillRect(this.centerX - this.centerGap, trackY - 16, this.centerGap * 2, 32);
     ctx.strokeRect(this.centerX - this.centerGap, trackY - 16, this.centerGap * 2, 32);
+
+    // Thin beat-phase progress gauge beneath center glyph
+    const gaugeWidth = this.centerGap * 1.6;
+    ctx.fillStyle = "rgba(12, 8, 5, 0.72)";
+    ctx.fillRect(this.centerX - gaugeWidth * 0.5, trackY + 21, gaugeWidth, 4);
+    ctx.fillStyle = this.lastBeatWasAccent ? "#ffdfa8" : "#d98d3b";
+    ctx.fillRect(
+      this.centerX - gaugeWidth * 0.5,
+      trackY + 21,
+      gaugeWidth * this.beatProgress,
+      4
+    );
 
     // Outer end-stops
     for (const endX of [railLeft - 8, railRight - 8]) {
@@ -257,13 +377,14 @@ export class Metronome {
       ctx.strokeRect(endX, trackY - 18, 16, 36);
     }
 
-    // Center glyph diamond on divider
-    ctx.fillStyle = "rgba(217, 141, 59, 0.85)";
+    // Center glyph diamond synchronized with beat pulse
+    const glyphSize = 8 + beatGlow * (this.lastBeatWasAccent ? 6 : 3.5);
+    ctx.fillStyle = beatGlow > 0.2 ? "#ffdfa8" : "rgba(217, 141, 59, 0.85)";
     ctx.beginPath();
-    ctx.moveTo(this.centerX, trackY - 8);
-    ctx.lineTo(this.centerX + 8, trackY);
-    ctx.lineTo(this.centerX, trackY + 8);
-    ctx.lineTo(this.centerX - 8, trackY);
+    ctx.moveTo(this.centerX, trackY - glyphSize);
+    ctx.lineTo(this.centerX + glyphSize, trackY);
+    ctx.lineTo(this.centerX, trackY + glyphSize);
+    ctx.lineTo(this.centerX - glyphSize, trackY);
     ctx.closePath();
     ctx.fill();
 
@@ -281,7 +402,7 @@ export class Metronome {
         const tx = node.minX + (span * i) / tickCount;
         const isMajor = i === 0 || i === tickCount || i === 3;
         ctx.strokeStyle = isSelected
-          ? "rgba(240, 177, 99, 0.68)"
+          ? `rgba(240, 177, 99, ${0.68 + beatGlow * 0.24})`
           : "rgba(201, 157, 102, 0.34)";
         ctx.lineWidth = isMajor ? 2 : 1;
         ctx.beginPath();
@@ -294,7 +415,7 @@ export class Metronome {
       ctx.strokeStyle = isDragged
         ? "#f4bd72"
         : isSelected || isHovered
-          ? "rgba(217, 141, 59, 0.78)"
+          ? `rgba(217, 141, 59, ${0.72 + beatGlow * 0.24})`
           : "rgba(201, 157, 102, 0.32)";
       ctx.lineWidth = isDragged ? 4 : isSelected ? 3 : 2;
       ctx.beginPath();
@@ -302,15 +423,30 @@ export class Metronome {
       ctx.lineTo(node.maxX, trackY);
       ctx.stroke();
 
-      // Subtle ambient pendulum arm swaying from the movable weight's pivot X
-      const swingAmplitude = 0.14 + norm * 0.18;
+      // Pendulum arm strictly synchronized to beatProgress + beatCount
+      // Weight position modulates sweep amplitude for clear visual coupling
+      const swingAmplitude = 0.16 + norm * 0.24;
       const swingDirection = node.id === "left" ? 1 : -1;
-      const swingAngle = Math.sin(this.phase) * swingAmplitude * swingDirection;
+      const swingAngle = swingWave * swingAmplitude * swingDirection;
       const tipX = node.x + Math.sin(swingAngle) * node.armLength;
       const tipY = trackY - Math.cos(swingAngle) * node.armLength;
 
+      // Subtle motion sweep arc showing this arm's current range
+      ctx.strokeStyle = `rgba(201, 157, 102, ${0.12 + beatGlow * 0.12})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(
+        node.x,
+        trackY,
+        node.armLength,
+        -Math.PI * 0.5 - swingAmplitude,
+        -Math.PI * 0.5 + swingAmplitude
+      );
+      ctx.stroke();
+
+      // Pendulum arm
       ctx.strokeStyle = isDragged || isSelected
-        ? "rgba(234, 194, 134, 0.9)"
+        ? `rgba(234, 194, 134, ${0.86 + beatGlow * 0.14})`
         : "rgba(201, 157, 102, 0.62)";
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -318,15 +454,26 @@ export class Metronome {
       ctx.lineTo(tipX, tipY);
       ctx.stroke();
 
-      // Arm tip node
-      ctx.fillStyle = isSelected ? "#fff1d6" : "#eadbc3";
+      // Arm tip node glows brightly on beat strike
+      const tipRadius = 5 + beatGlow * (this.lastBeatWasAccent ? 3.5 : 2.2);
+      if (beatGlow > 0.05) {
+        const tipGlow = ctx.createRadialGradient(tipX, tipY, 2, tipX, tipY, tipRadius * 3.2);
+        tipGlow.addColorStop(0, `rgba(244, 189, 114, ${0.65 * beatGlow})`);
+        tipGlow.addColorStop(1, "rgba(244, 189, 114, 0)");
+        ctx.fillStyle = tipGlow;
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, tipRadius * 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = beatGlow > 0.35 ? "#fff6e3" : isSelected ? "#fff1d6" : "#eadbc3";
       ctx.beginPath();
-      ctx.arc(tipX, tipY, 5, 0, Math.PI * 2);
+      ctx.arc(tipX, tipY, tipRadius, 0, Math.PI * 2);
       ctx.fill();
 
       // Selection / drag halo ring around movable weight
       if (isSelected || isHovered || isDragged) {
-        const ringPulse = 1 + Math.sin(node.pulse) * 0.08;
+        const ringPulse = 1 + Math.sin(node.pulse) * 0.06 + beatGlow * 0.08;
         const ringRadius = 26 * node.visualScale * ringPulse;
         const halo = ctx.createRadialGradient(
           node.x,
@@ -336,7 +483,12 @@ export class Metronome {
           trackY,
           ringRadius + 10
         );
-        halo.addColorStop(0, isDragged ? "rgba(244, 189, 114, 0.45)" : "rgba(217, 141, 59, 0.28)");
+        halo.addColorStop(
+          0,
+          isDragged
+            ? "rgba(244, 189, 114, 0.45)"
+            : `rgba(217, 141, 59, ${0.26 + beatGlow * 0.16})`
+        );
         halo.addColorStop(1, "rgba(217, 141, 59, 0)");
         ctx.fillStyle = halo;
         ctx.beginPath();
@@ -351,7 +503,7 @@ export class Metronome {
       }
 
       // Movable diamond pendulum weight
-      const r = 18 * node.visualScale;
+      const r = 18 * node.visualScale * (1 + beatGlow * 0.04);
       ctx.fillStyle = isDragged ? "#f4bd72" : isHovered ? "#e6a44e" : "#d98d3b";
       ctx.strokeStyle = isSelected ? "#fff0d1" : "#18100a";
       ctx.lineWidth = isSelected ? 2 : 1.6;

@@ -26,9 +26,25 @@
           <span class="hud-label">COURT</span>
           <span id="hud-level" class="hud-value">I — Monolith Court</span>
         </div>
-        <div class="hud-card">
+        <div class="hud-card hud-card-tempo">
           <span class="hud-label">CADENCE</span>
-          <span id="hud-tempo" class="hud-value">72 BPM</span>
+          <div class="tempo-controls">
+            <button id="btn-tempo-down" class="tempo-btn" type="button" title="Decrease Tempo (↓ / S / -)">&minus;</button>
+            <span id="hud-tempo" class="hud-value hud-tempo-value">72 BPM</span>
+            <button id="btn-tempo-up" class="tempo-btn" type="button" title="Increase Tempo (↑ / W / +)">+</button>
+          </div>
+        </div>
+        <div class="hud-card hud-card-beat">
+          <span class="hud-label">BEAT</span>
+          <div class="beat-display">
+            <span id="hud-beat-count" class="hud-value hud-beat-count">00</span>
+            <div id="hud-beat-pips" class="beat-pips" aria-hidden="true">
+              <span class="beat-pip" data-beat="1"></span>
+              <span class="beat-pip" data-beat="2"></span>
+              <span class="beat-pip" data-beat="3"></span>
+              <span class="beat-pip" data-beat="4"></span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -48,6 +64,9 @@
           <span class="hud-label">STATE</span>
           <span id="hud-state" class="hud-value">PLAYING</span>
         </div>
+        <button id="btn-mute" class="hud-button" type="button" title="Toggle Audio">
+          &#9834;
+        </button>
         <button id="btn-pause" class="hud-button" type="button" title="Pause (Esc)">
           &#10074;&#10074;
         </button>
@@ -56,7 +75,7 @@
 
     <!-- Subtle Controls Hint (visible during PLAYING) -->
     <div id="controls-hint" class="controls-hint hidden" aria-hidden="true">
-      DRAG WEIGHTS &bull; [1 / 2 / TAB] SELECT &bull; [A / D / &larr; / &rarr;] SLIDE &bull; [ESC] PAUSE
+      DRAG WEIGHTS &bull; [1 / 2 / TAB] SELECT &bull; [A / D] SLIDE &bull; [W / S / &uarr; / &darr;] TEMPO &bull; [ESC] PAUSE
     </div>
 
     <!-- Main Menu Overlay -->
