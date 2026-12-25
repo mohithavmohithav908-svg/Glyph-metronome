@@ -161,6 +161,18 @@ body {
   color: #d9825c;
 }
 
+.hud-crystal-stable {
+  color: #9be0ea;
+}
+
+.hud-crystal-tipping {
+  color: #f4bd72;
+}
+
+.hud-crystal-critical {
+  color: #ee7d5c;
+}
+
 .hud-card-tempo {
   min-width: 152px;
 }

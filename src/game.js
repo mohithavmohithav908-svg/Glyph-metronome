@@ -286,10 +286,11 @@ export class Game {
       this.entities.metronome.update(dt, this.input);
       this.entities.platforms.update(dt, this.entities.metronome.getBeatState());
       this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
-      this.entities.crystal.update(dt, this.elapsedTime);
+      this.entities.crystal.update(dt, this.elapsedTime, this.input);
       this.renderer.setCursor(this.entities.metronome.getDesiredCursor());
       this._updateWeightsHUD();
       this._updateSyncHUD();
+      this._updateCrystalHUD();
 
       if (this.beatPopTimer > 0) {
         this.beatPopTimer = Math.max(0, this.beatPopTimer - dt);
@@ -380,6 +381,18 @@ export class Game {
     this.ui.hudWeights.textContent = `${leftPct}% • ${rightPct}%`;
   }
 
+  _updateCrystalHUD() {
+    if (!this.ui.hudCrystal) return;
+    const { balanceState } = this.entities.crystal.getBalanceState();
+    this.ui.hudCrystal.textContent = balanceState;
+    this.ui.hudCrystal.classList.toggle("hud-crystal-stable", balanceState === "STABLE");
+    this.ui.hudCrystal.classList.toggle("hud-crystal-tipping", balanceState === "TIPPING");
+    this.ui.hudCrystal.classList.toggle(
+      "hud-crystal-critical",
+      balanceState === "CRITICAL" || balanceState === "EDGE"
+    );
+  }
+
   _updateHUD() {
     if (this.ui.hudLevelLabel) {
       this.ui.hudLevelLabel.textContent = `COURT ${this.currentLevel.id} / ${this.levels.length}`;
@@ -391,9 +404,7 @@ export class Game {
     this._updateBeatHUD();
     this._updateWeightsHUD();
     this._updateSyncHUD();
-    if (this.ui.hudCrystal) {
-      this.ui.hudCrystal.textContent = "STABLE";
-    }
+    this._updateCrystalHUD();
 
     const currentState = this.state.getState();
     if (this.ui.hudState) {
