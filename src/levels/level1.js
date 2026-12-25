@@ -12,4 +12,9 @@ export const level1 = Object.freeze({
   playerSpawn: { x: 640, y: 552 },
   metronomeConfig: { centerX: 640, pivotY: 582, bpm: 72 },
   crystalSpawn: { x: 640, y: 398 },
+  intro: Object.freeze({
+    eyebrow: "COURT I • INTRODUCTION",
+    message:
+      "Learn the two-node metronome in calm air. Drag L & R weights along the etched rail (or press 1 / 2 / Tab, then A / D) and shift tempo with − / +.",
+  }),
 });

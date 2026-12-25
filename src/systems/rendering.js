@@ -105,8 +105,11 @@ export class Renderer {
 
     this._drawSkyAndEclipse(ctx, time, level, beatPulse);
     this._drawDistantMesas(ctx);
+    this._drawCourtWalls(ctx);
+    this._drawSanctumBackdrop(ctx, time, beatPulse);
     this._drawMonolithObelisks(ctx, time, beatPulse);
     this._drawCourtFloor(ctx);
+    this._drawBraziers(ctx, time, beatPulse);
     this._drawCourtBoundaries(ctx, beatPulse);
 
     if (showEntities && entities) {
@@ -121,6 +124,7 @@ export class Renderer {
       }
     }
 
+    this._drawForegroundStones(ctx);
     this._drawDust(ctx, level?.hasErodingWinds);
 
     ctx.restore();
@@ -255,6 +259,167 @@ export class Renderer {
     }
   }
 
+  _drawCourtWalls(ctx) {
+    const { left, right, bottom } = COURT_BOUNDS;
+    const wallTop = 104;
+
+    ctx.save();
+
+    // Outer flanking sandstone temple walls framing the court
+    const leftGrad = ctx.createLinearGradient(0, wallTop, left, bottom);
+    leftGrad.addColorStop(0, "#1d140e");
+    leftGrad.addColorStop(0.65, "#2b1d14");
+    leftGrad.addColorStop(1, "#120c08");
+    ctx.fillStyle = leftGrad;
+    ctx.fillRect(0, wallTop, left, bottom - wallTop);
+
+    const rightGrad = ctx.createLinearGradient(right, wallTop, VIRTUAL_WIDTH, bottom);
+    rightGrad.addColorStop(0, "#2b1d14");
+    rightGrad.addColorStop(0.55, "#1d140e");
+    rightGrad.addColorStop(1, "#100a07");
+    ctx.fillStyle = rightGrad;
+    ctx.fillRect(right, wallTop, VIRTUAL_WIDTH - right, bottom - wallTop);
+
+    // Carved stone course seams
+    ctx.strokeStyle = "rgba(8, 5, 3, 0.55)";
+    ctx.lineWidth = 1.5;
+    for (let y = wallTop + 56; y < bottom; y += 56) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(left, y);
+      ctx.moveTo(right, y);
+      ctx.lineTo(VIRTUAL_WIDTH, y);
+      ctx.stroke();
+    }
+
+    // Stepped sandstone capstones on both inner wall edges
+    ctx.fillStyle = "#3a281b";
+    ctx.strokeStyle = "rgba(201, 157, 102, 0.32)";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(0, wallTop - 14, left + 10, 16);
+    ctx.strokeRect(0, wallTop - 14, left + 10, 16);
+    ctx.fillRect(right - 10, wallTop - 14, VIRTUAL_WIDTH - right + 10, 16);
+    ctx.strokeRect(right - 10, wallTop - 14, VIRTUAL_WIDTH - right + 10, 16);
+
+    ctx.restore();
+  }
+
+  _drawSanctumBackdrop(ctx, time, beatPulse = 0) {
+    const cx = VIRTUAL_WIDTH * 0.5;
+    const cy = 398;
+    const glyphAlpha = 0.08 + Math.sin(time * 0.9) * 0.025 + beatPulse * 0.07;
+
+    ctx.save();
+
+    // Subtle concentric carved ritual rings behind crystal & metronome
+    ctx.strokeStyle = `rgba(201, 157, 102, ${glyphAlpha})`;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 178, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = `rgba(217, 141, 59, ${glyphAlpha * 0.85})`;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 146, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Cardinal glyph ticks etched around outer sanctum circle
+    ctx.strokeStyle = `rgba(217, 141, 59, ${glyphAlpha * 1.15})`;
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 8; i += 1) {
+      const angle = (i * Math.PI) / 4;
+      const r1 = 166;
+      const r2 = i % 2 === 0 ? 192 : 184;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(angle) * r1, cy + Math.sin(angle) * r1);
+      ctx.lineTo(cx + Math.cos(angle) * r2, cy + Math.sin(angle) * r2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  _drawBraziers(ctx, time, beatPulse = 0) {
+    const floorY = COURT_BOUNDS.bottom;
+    const positions = [142, VIRTUAL_WIDTH - 142];
+
+    ctx.save();
+    for (let i = 0; i < positions.length; i += 1) {
+      const bx = positions[i];
+      const flicker =
+        0.85 + Math.sin(time * 5.2 + i * 2.1) * 0.1 + Math.sin(time * 9.7 + i) * 0.05;
+      const glowRadius = (92 + beatPulse * 14) * flicker;
+
+      // Soft ambient firelight cast onto the surrounding sandstone
+      const glow = ctx.createRadialGradient(bx, floorY - 58, 6, bx, floorY - 58, glowRadius);
+      glow.addColorStop(0, "rgba(244, 162, 68, 0.34)");
+      glow.addColorStop(0.45, "rgba(186, 86, 36, 0.12)");
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(bx, floorY - 58, glowRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sandstone pedestal
+      ctx.fillStyle = "#2b1d14";
+      ctx.strokeStyle = "rgba(201, 157, 102, 0.35)";
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(bx - 12, floorY - 46, 24, 46);
+      ctx.strokeRect(bx - 12, floorY - 46, 24, 46);
+
+      // Brazier bowl
+      ctx.fillStyle = "#1c130d";
+      ctx.beginPath();
+      ctx.moveTo(bx - 20, floorY - 54);
+      ctx.lineTo(bx + 20, floorY - 54);
+      ctx.lineTo(bx + 14, floorY - 44);
+      ctx.lineTo(bx - 14, floorY - 44);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Subtle flickering flame silhouette
+      const flameH = 18 * flicker;
+      ctx.fillStyle = "rgba(232, 134, 48, 0.9)";
+      ctx.beginPath();
+      ctx.moveTo(bx - 8, floorY - 54);
+      ctx.quadraticCurveTo(bx - 2, floorY - 54 - flameH, bx, floorY - 54 - flameH - 6);
+      ctx.quadraticCurveTo(bx + 3, floorY - 54 - flameH, bx + 8, floorY - 54);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(255, 224, 152, 0.85)";
+      ctx.beginPath();
+      ctx.arc(bx, floorY - 58, 4.5 * flicker, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawForegroundStones(ctx) {
+    ctx.save();
+    ctx.fillStyle = "#0a0705";
+
+    // Subtle dark low silhouettes at far outer bottom corners for depth
+    ctx.beginPath();
+    ctx.moveTo(0, 622);
+    ctx.lineTo(66, 636);
+    ctx.lineTo(106, VIRTUAL_HEIGHT);
+    ctx.lineTo(0, VIRTUAL_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(VIRTUAL_WIDTH, 616);
+    ctx.lineTo(VIRTUAL_WIDTH - 72, 638);
+    ctx.lineTo(VIRTUAL_WIDTH - 110, VIRTUAL_HEIGHT);
+    ctx.lineTo(VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   _drawCourtFloor(ctx) {
     const floorY = 582;
 
@@ -273,6 +438,17 @@ export class Renderer {
     ctx.moveTo(0, floorY);
     ctx.lineTo(VIRTUAL_WIDTH, floorY);
     ctx.stroke();
+
+    // Raised stepped sandstone plinth beneath the two-node metronome rail
+    ctx.fillStyle = "#2b1d14";
+    ctx.strokeStyle = "rgba(201, 157, 102, 0.32)";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(256, floorY - 6, 768, 22);
+    ctx.strokeRect(256, floorY - 6, 768, 22);
+
+    ctx.fillStyle = "#20150e";
+    ctx.fillRect(220, floorY + 16, 840, 16);
+    ctx.strokeRect(220, floorY + 16, 840, 16);
 
     // Subtle monolith court slab seams
     ctx.strokeStyle = "rgba(12, 8, 5, 0.55)";

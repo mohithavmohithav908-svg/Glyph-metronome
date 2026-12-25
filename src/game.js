@@ -35,6 +35,7 @@ export class Game {
 
     this.entities.metronome.setBeatListener((beat) => this._handleBeat(beat));
     this.beatPopTimer = 0;
+    this.introDismissed = false;
 
     this.elapsedTime = 0;
     this.lastFrameTime = 0;
@@ -59,6 +60,10 @@ export class Game {
       hudWeights: document.getElementById("hud-weights"),
       hudCrystal: document.getElementById("hud-crystal"),
       hudState: document.getElementById("hud-state"),
+      introBanner: document.getElementById("intro-banner"),
+      introEyebrow: document.getElementById("intro-eyebrow"),
+      introMessage: document.getElementById("intro-message"),
+      btnDismissIntro: document.getElementById("btn-dismiss-intro"),
       controlsHint: document.getElementById("controls-hint"),
       menuScreen: document.getElementById("menu-screen"),
       levelSelectScreen: document.getElementById("level-select-screen"),
@@ -119,6 +124,11 @@ export class Game {
       this.ui.btnMute.textContent = muted ? "✕" : "♪";
     });
 
+    this.ui.btnDismissIntro?.addEventListener("click", () => {
+      this.introDismissed = true;
+      this.ui.introBanner?.classList.add("hidden");
+    });
+
     this.ui.btnPause?.addEventListener("click", () => {
       if (this.state.is(GameState.PLAYING)) {
         this.state.setState(GameState.PAUSED);
@@ -164,10 +174,26 @@ export class Game {
   loadLevel(levelId) {
     const level = this.levels.find((entry) => entry.id === levelId) ?? level1;
     this.currentLevel = level;
+    this.introDismissed = false;
     this.entities.player.reset(level.playerSpawn);
     this.entities.metronome.configure(level.metronomeConfig);
     this.entities.crystal.reset(level.crystalSpawn);
     this._updateHUD();
+    this._syncIntroBanner(this.state.getState());
+  }
+
+  _syncIntroBanner(currentState) {
+    const intro = this.currentLevel?.intro;
+    const shouldShow =
+      currentState === GameState.PLAYING && Boolean(intro) && !this.introDismissed;
+
+    if (shouldShow) {
+      if (this.ui.introEyebrow) this.ui.introEyebrow.textContent = intro.eyebrow;
+      if (this.ui.introMessage) this.ui.introMessage.textContent = intro.message;
+      this.ui.introBanner?.classList.remove("hidden");
+    } else {
+      this.ui.introBanner?.classList.add("hidden");
+    }
   }
 
   start() {
@@ -386,6 +412,7 @@ export class Game {
       currentState === GameState.PLAYING || currentState === GameState.PAUSED;
     this.ui.hud?.classList.toggle("hidden", !showHud);
     this.ui.controlsHint?.classList.toggle("hidden", currentState !== GameState.PLAYING);
+    this._syncIntroBanner(currentState);
 
     const statusConfig = {
       [GameState.PAUSED]: {

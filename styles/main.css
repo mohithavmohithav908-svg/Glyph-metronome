@@ -271,6 +271,65 @@ body {
   white-space: normal;
 }
 
+.intro-banner {
+  position: fixed;
+  top: 86px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(640px, calc(100vw - 32px));
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: rgba(16, 11, 8, 0.84);
+  border: 1px solid rgba(217, 141, 59, 0.44);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(4px);
+  z-index: 11;
+}
+
+.intro-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.intro-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  color: var(--glyph-amber);
+}
+
+.intro-message {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  color: var(--bone-text);
+}
+
+.intro-dismiss {
+  flex-shrink: 0;
+  padding: 7px 14px;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.16em;
+  color: var(--bone-text);
+  background: rgba(58, 40, 26, 0.85);
+  border: 1px solid rgba(217, 141, 59, 0.6);
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.intro-dismiss:hover,
+.intro-dismiss:focus-visible {
+  outline: none;
+  border-color: #ffdfa8;
+  background: rgba(96, 58, 28, 0.92);
+  color: #fff3dd;
+}
+
 .hud-card {
   display: flex;
   flex-direction: column;
