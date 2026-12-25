@@ -46,6 +46,27 @@ export class Renderer {
     this.viewport = { width, height, scale, offsetX, offsetY, dpr };
   }
 
+  /**
+   * Convert browser client coordinates to logical 1280x720 court coordinates.
+   */
+  screenToWorld(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    const localX = clientX - rect.left;
+    const localY = clientY - rect.top;
+    const { scale, offsetX, offsetY } = this.viewport;
+
+    return {
+      x: (localX - offsetX) / scale,
+      y: (localY - offsetY) / scale,
+    };
+  }
+
+  setCursor(cursor = "default") {
+    if (this.canvas.style.cursor !== cursor) {
+      this.canvas.style.cursor = cursor;
+    }
+  }
+
   updateAtmosphere(dt, hasWinds = false) {
     const windMultiplier = hasWinds ? 3.2 : 1.0;
 
@@ -85,11 +106,11 @@ export class Renderer {
     this._drawCourtFloor(ctx);
 
     if (showEntities && entities) {
-      if (entities.metronome) {
-        entities.metronome.render(ctx, time);
-      }
       if (entities.player) {
         entities.player.render(ctx, time);
+      }
+      if (entities.metronome) {
+        entities.metronome.render(ctx, time);
       }
       if (entities.crystal) {
         entities.crystal.render(ctx, time);

@@ -33,6 +33,10 @@
       </div>
 
       <div class="hud-group hud-group-center">
+        <div class="hud-card hud-card-accent hud-card-wide">
+          <span class="hud-label">WEIGHTS (L / R)</span>
+          <span id="hud-weights" class="hud-value">50% &bull; 50%</span>
+        </div>
         <div class="hud-card hud-card-accent">
           <span class="hud-label">PAYLOAD</span>
           <span id="hud-crystal" class="hud-value">STABLE</span>
@@ -49,6 +53,11 @@
         </button>
       </div>
     </header>
+
+    <!-- Subtle Controls Hint (visible during PLAYING) -->
+    <div id="controls-hint" class="controls-hint hidden" aria-hidden="true">
+      DRAG WEIGHTS &bull; [1 / 2 / TAB] SELECT &bull; [A / D / &larr; / &rarr;] SLIDE &bull; [ESC] PAUSE
+    </div>
 
     <!-- Main Menu Overlay -->
     <section id="menu-screen" class="overlay-screen" aria-label="Main menu">

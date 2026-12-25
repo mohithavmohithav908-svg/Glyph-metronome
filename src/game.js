@@ -17,7 +17,9 @@ export class Game {
   constructor(canvas) {
     this.canvas = canvas;
     this.renderer = new Renderer(canvas);
-    this.input = new InputManager(canvas);
+    this.input = new InputManager(canvas, {
+      screenToWorld: (clientX, clientY) => this.renderer.screenToWorld(clientX, clientY),
+    });
     this.state = new StateManager(GameState.MAIN_MENU);
 
     this.levels = LEVELS;
@@ -44,8 +46,10 @@ export class Game {
       hud: document.getElementById("hud"),
       hudLevel: document.getElementById("hud-level"),
       hudTempo: document.getElementById("hud-tempo"),
+      hudWeights: document.getElementById("hud-weights"),
       hudCrystal: document.getElementById("hud-crystal"),
       hudState: document.getElementById("hud-state"),
+      controlsHint: document.getElementById("controls-hint"),
       menuScreen: document.getElementById("menu-screen"),
       levelSelectScreen: document.getElementById("level-select-screen"),
       statusScreen: document.getElementById("status-screen"),
@@ -162,6 +166,12 @@ export class Game {
     }
 
     const activeState = this.state.getState();
+    const isPlaying = activeState === GameState.PLAYING;
+    this.input.setGameplayActive(isPlaying);
+
+    if (isPlaying) {
+      this.input.updatePointerWorld();
+    }
 
     // Freeze simulation time while paused, keep ambient motion on menus & play
     if (activeState !== GameState.PAUSED) {
@@ -169,10 +179,15 @@ export class Game {
       this.renderer.updateAtmosphere(dt, this.currentLevel.hasErodingWinds);
     }
 
-    if (activeState === GameState.PLAYING) {
+    if (isPlaying) {
       this.entities.player.update(dt, this.input);
-      this.entities.metronome.update(dt);
+      this.entities.metronome.update(dt, this.input);
       this.entities.crystal.update(dt, this.elapsedTime);
+      this.renderer.setCursor(this.entities.metronome.getDesiredCursor());
+      this._updateWeightsHUD();
+    } else {
+      this.entities.metronome.cancelInteraction();
+      this.renderer.setCursor("default");
     }
   }
 
@@ -193,6 +208,14 @@ export class Game {
     });
   }
 
+  _updateWeightsHUD() {
+    if (!this.ui.hudWeights) return;
+    const [left, right] = this.entities.metronome.getNormalizedWeights();
+    const leftPct = Math.round(left.ratio * 100);
+    const rightPct = Math.round(right.ratio * 100);
+    this.ui.hudWeights.textContent = `${leftPct}% • ${rightPct}%`;
+  }
+
   _updateHUD() {
     if (this.ui.hudLevel) {
       this.ui.hudLevel.textContent = this.currentLevel.name;
@@ -200,6 +223,7 @@ export class Game {
     if (this.ui.hudTempo) {
       this.ui.hudTempo.textContent = `${this.currentLevel.baseBpm} BPM`;
     }
+    this._updateWeightsHUD();
     if (this.ui.hudCrystal) {
       this.ui.hudCrystal.textContent = "STABLE";
     }
@@ -210,6 +234,11 @@ export class Game {
 
   _syncUI(currentState) {
     this._updateHUD();
+    this.input.setGameplayActive(currentState === GameState.PLAYING);
+    if (currentState !== GameState.PLAYING) {
+      this.entities.metronome.cancelInteraction();
+      this.renderer.setCursor("default");
+    }
 
     this.ui.menuScreen?.classList.toggle("hidden", currentState !== GameState.MAIN_MENU);
     this.ui.levelSelectScreen?.classList.toggle(
@@ -220,6 +249,7 @@ export class Game {
     const showHud =
       currentState === GameState.PLAYING || currentState === GameState.PAUSED;
     this.ui.hud?.classList.toggle("hidden", !showHud);
+    this.ui.controlsHint?.classList.toggle("hidden", currentState !== GameState.PLAYING);
 
     const statusConfig = {
       [GameState.PAUSED]: {
