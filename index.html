@@ -94,6 +94,21 @@
       </button>
     </aside>
 
+    <!-- Compact Objective Tracker (visible during Level 1 PLAYING / PAUSED) -->
+    <aside id="objective-panel" class="objective-panel hidden" aria-label="Court objectives">
+      <div class="objective-header">
+        <span class="hud-label">OBJECTIVES</span>
+        <span id="objective-progress" class="objective-progress">0 / 3</span>
+      </div>
+      <ul id="objective-list" class="objective-list"></ul>
+      <div id="crystal-danger-wrap" class="danger-meter hidden" aria-hidden="true">
+        <span class="danger-label">CRYSTAL EDGE WARNING</span>
+        <div class="danger-track">
+          <div id="crystal-danger-fill" class="danger-fill"></div>
+        </div>
+      </div>
+    </aside>
+
     <!-- Subtle Controls Hint (visible during PLAYING) -->
     <div id="controls-hint" class="controls-hint hidden" aria-hidden="true">
       DRAG WEIGHTS &bull; [1 / 2 / TAB] SELECT &bull; [A / D] SLIDE &bull; [Q / E] TILT BEAM &bull; [W / S / &uarr; / &darr;] TEMPO &bull; [R] CENTER &bull; [ESC] PAUSE

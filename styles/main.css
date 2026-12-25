@@ -173,6 +173,139 @@ body {
   color: #ee7d5c;
 }
 
+/* ==========================================================================
+   Objective Tracker & Outcome Animations
+   ========================================================================== */
+
+.objective-panel {
+  position: fixed;
+  left: 20px;
+  bottom: 58px;
+  width: min(268px, calc(100vw - 40px));
+  padding: 10px 14px;
+  background: rgba(16, 11, 8, 0.78);
+  border: 1px solid rgba(201, 157, 102, 0.34);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+  z-index: 10;
+}
+
+.objective-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.objective-progress {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  color: var(--glyph-amber);
+}
+
+.objective-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.objective-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  color: var(--bone-dim);
+  transition: color 180ms ease;
+}
+
+.objective-item-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.objective-glyph {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: rgba(201, 157, 102, 0.55);
+}
+
+.objective-count {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--sand-light);
+  flex-shrink: 0;
+}
+
+.objective-item.done {
+  color: #b8f2e6;
+}
+
+.objective-item.done .objective-glyph,
+.objective-item.done .objective-count {
+  color: #8ae8d7;
+}
+
+.danger-meter {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(220, 92, 58, 0.35);
+}
+
+.danger-label {
+  display: block;
+  margin-bottom: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  color: #f08a6c;
+}
+
+.danger-track {
+  width: 100%;
+  height: 5px;
+  background: rgba(28, 12, 10, 0.85);
+  border: 1px solid rgba(220, 92, 58, 0.45);
+  overflow: hidden;
+}
+
+.danger-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(to right, #d98d3b, #df5336);
+  transition: width 60ms linear;
+}
+
+.monolith-panel.outcome-win {
+  border-color: rgba(138, 232, 215, 0.65);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.76), 0 0 36px rgba(126, 214, 198, 0.18);
+  animation: panel-rise 280ms ease-out;
+}
+
+.monolith-panel.outcome-lose {
+  border-color: rgba(220, 92, 58, 0.65);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.76), 0 0 36px rgba(186, 62, 42, 0.22);
+  animation: panel-rise 280ms ease-out;
+}
+
+@keyframes panel-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .hud-card-tempo {
   min-width: 152px;
 }
@@ -669,6 +802,12 @@ body {
     padding: 6px 10px;
     font-size: 0.6rem;
     letter-spacing: 0.1em;
+  }
+
+  .objective-panel {
+    left: 12px;
+    bottom: 64px;
+    padding: 8px 11px;
   }
 
   .level-grid {

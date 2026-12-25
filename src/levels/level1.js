@@ -43,6 +43,11 @@ export const level1 = Object.freeze({
   intro: Object.freeze({
     eyebrow: "COURT I • CADENCE TRAINING",
     message:
-      "Platforms rise on the beat (L: 1 & 3, R: 2 & 4). Slide weights L & R into the highlighted rail zones to match each cadence pulse.",
+      "Slide weights L & R into the rail zones to match 4 beats, and keep the crystal steady with Q / E until all three glyphs seal.",
+  }),
+  objectives: Object.freeze({
+    targetMatches: 4,
+    targetSteadySeconds: 4,
+    edgeGraceDuration: 1.6,
   }),
 });

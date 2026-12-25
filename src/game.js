@@ -1,6 +1,7 @@
 import { InputManager } from "./systems/input.js";
 import { Renderer } from "./systems/rendering.js";
 import { AudioEngine } from "./systems/audio.js";
+import { ObjectiveSystem } from "./systems/objectives.js";
 import { GameState, StateManager } from "./systems/state.js";
 import { Player } from "./entities/player.js";
 import { BPM_STEP, Metronome } from "./entities/metronome.js";
@@ -37,6 +38,7 @@ export class Game {
 
     this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
     this.entities.metronome.setBeatListener((beat) => this._handleBeat(beat));
+    this.objectives = new ObjectiveSystem(level1.objectives ?? null);
     this.beatPopTimer = 0;
     this.introDismissed = false;
 
@@ -63,6 +65,11 @@ export class Game {
       hudWeights: document.getElementById("hud-weights"),
       hudCrystal: document.getElementById("hud-crystal"),
       hudState: document.getElementById("hud-state"),
+      objectivePanel: document.getElementById("objective-panel"),
+      objectiveProgress: document.getElementById("objective-progress"),
+      objectiveList: document.getElementById("objective-list"),
+      crystalDangerWrap: document.getElementById("crystal-danger-wrap"),
+      crystalDangerFill: document.getElementById("crystal-danger-fill"),
       introBanner: document.getElementById("intro-banner"),
       introEyebrow: document.getElementById("intro-eyebrow"),
       introMessage: document.getElementById("intro-message"),
@@ -71,6 +78,7 @@ export class Game {
       menuScreen: document.getElementById("menu-screen"),
       levelSelectScreen: document.getElementById("level-select-screen"),
       statusScreen: document.getElementById("status-screen"),
+      statusPanel: document.querySelector("#status-screen .monolith-panel"),
       statusEyebrow: document.getElementById("status-eyebrow"),
       statusTitle: document.getElementById("status-title"),
       statusMessage: document.getElementById("status-message"),
@@ -171,12 +179,16 @@ export class Game {
   _handleBeat(beat) {
     this.audio.playTick(beat.isAccent);
     this.beatPopTimer = 0.14;
-    this.entities.platforms.evaluateBeat(
+    const matchResult = this.entities.platforms.evaluateBeat(
       beat,
       this.entities.metronome.getNormalizedWeights()
     );
+    if (matchResult.matchedAny) {
+      this.objectives.recordBeatMatch(true);
+    }
     this._updateBeatHUD(beat);
     this._updateSyncHUD();
+    this._updateObjectivesHUD();
   }
 
   loadLevel(levelId) {
@@ -188,6 +200,7 @@ export class Game {
     this.entities.platforms.configure(level.platforms ?? []);
     this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
     this.entities.crystal.reset(level.crystalSpawn);
+    this.objectives.configure(level.objectives ?? null);
     this._updateHUD();
     this._syncIntroBanner(this.state.getState());
   }
@@ -287,10 +300,24 @@ export class Game {
       this.entities.platforms.update(dt, this.entities.metronome.getBeatState());
       this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
       this.entities.crystal.update(dt, this.elapsedTime, this.input);
+      const outcomeCheck = this.objectives.update(dt, {
+        normalizedWeights: this.entities.metronome.getNormalizedWeights(),
+        crystalState: this.entities.crystal.getBalanceState(),
+      });
       this.renderer.setCursor(this.entities.metronome.getDesiredCursor());
       this._updateWeightsHUD();
       this._updateSyncHUD();
       this._updateCrystalHUD();
+      this._updateObjectivesHUD();
+
+      if (outcomeCheck.justResolved) {
+        if (outcomeCheck.outcome === "WIN") {
+          this.state.setState(GameState.LEVEL_COMPLETE);
+        } else if (outcomeCheck.outcome === "LOSE") {
+          this.state.setState(GameState.GAME_OVER);
+        }
+        return;
+      }
 
       if (this.beatPopTimer > 0) {
         this.beatPopTimer = Math.max(0, this.beatPopTimer - dt);
@@ -393,6 +420,47 @@ export class Game {
     );
   }
 
+  _updateObjectivesHUD() {
+    if (!this.ui.objectivePanel || !this.ui.objectiveList) return;
+
+    const currentState = this.state.getState();
+    const snapshot = this.objectives.getSnapshot();
+    const visible =
+      snapshot.enabled &&
+      (currentState === GameState.PLAYING || currentState === GameState.PAUSED);
+
+    this.ui.objectivePanel.classList.toggle("hidden", !visible);
+    if (!visible) return;
+
+    if (this.ui.objectiveProgress) {
+      this.ui.objectiveProgress.textContent = `${snapshot.completedCount} / ${snapshot.totalCount}`;
+    }
+
+    this.ui.objectiveList.innerHTML = snapshot.objectives
+      .map((obj) => {
+        const glyph = obj.completed ? "◆" : "◇";
+        const countText = obj.completed
+          ? "DONE"
+          : obj.id === "steady_crystal"
+            ? `${obj.progress.toFixed(1)}s`
+            : `${Math.floor(obj.progress)}/${obj.target}`;
+        return `<li class="objective-item${obj.completed ? " done" : ""}">
+          <span class="objective-item-main">
+            <span class="objective-glyph">${glyph}</span>
+            <span>${obj.label}</span>
+          </span>
+          <span class="objective-count">${countText}</span>
+        </li>`;
+      })
+      .join("");
+
+    const showDanger = snapshot.edgeDanger > 0.02;
+    this.ui.crystalDangerWrap?.classList.toggle("hidden", !showDanger);
+    if (this.ui.crystalDangerFill) {
+      this.ui.crystalDangerFill.style.width = `${Math.round(snapshot.edgeDanger * 100)}%`;
+    }
+  }
+
   _updateHUD() {
     if (this.ui.hudLevelLabel) {
       this.ui.hudLevelLabel.textContent = `COURT ${this.currentLevel.id} / ${this.levels.length}`;
@@ -405,6 +473,7 @@ export class Game {
     this._updateWeightsHUD();
     this._updateSyncHUD();
     this._updateCrystalHUD();
+    this._updateObjectivesHUD();
 
     const currentState = this.state.getState();
     if (this.ui.hudState) {
@@ -451,14 +520,18 @@ export class Game {
       [GameState.LEVEL_COMPLETE]: {
         eyebrow: "CADENCE ALIGNED",
         title: "COURT COMPLETE",
-        message: "Level progression will be connected in a future milestone.",
+        message:
+          "All three monolith glyphs are sealed. The crystal rests steady in the silent court.",
         primary: "REPLAY",
+        outcomeClass: "outcome-win",
       },
       [GameState.GAME_OVER]: {
         eyebrow: "CRYSTAL SHATTERED",
-        title: "GAME OVER",
-        message: "Failure conditions will be introduced in a future milestone.",
+        title: "COURT FAILED",
+        message:
+          "The crystal lingered too long at the beam's edge. Steady it with Q / E and try again.",
         primary: "RETRY",
+        outcomeClass: "outcome-lose",
       },
       [GameState.CAMPAIGN_COMPLETE]: {
         eyebrow: "ARCHIVE SEALED",
@@ -469,6 +542,12 @@ export class Game {
     };
 
     const config = statusConfig[currentState];
+    if (this.ui.statusPanel) {
+      this.ui.statusPanel.classList.remove("outcome-win", "outcome-lose");
+      if (config?.outcomeClass) {
+        this.ui.statusPanel.classList.add(config.outcomeClass);
+      }
+    }
     if (config) {
       this.ui.statusScreen?.classList.remove("hidden");
       if (this.ui.statusEyebrow) this.ui.statusEyebrow.textContent = config.eyebrow;
