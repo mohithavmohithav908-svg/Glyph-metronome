@@ -113,6 +113,10 @@ export class Renderer {
     this._drawCourtBoundaries(ctx, beatPulse);
 
     if (showEntities && entities) {
+      const beatState = entities.metronome ? entities.metronome.getBeatState() : {};
+      if (entities.platforms) {
+        entities.platforms.render(ctx, beatState);
+      }
       if (entities.player) {
         entities.player.render(ctx, time);
       }

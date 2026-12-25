@@ -30,6 +30,7 @@ export class Metronome {
     this.beatPulse = 0; // Decaying 1..0 pulse envelope triggered each beat
     this.lastBeatWasAccent = false;
     this.pulseRings = [];
+    this.targetZones = [];
     this.onBeat = null;
 
     this.trackHalfSpan = 360;
@@ -98,6 +99,7 @@ export class Metronome {
     this.beatPulse = 0;
     this.lastBeatWasAccent = false;
     this.pulseRings = [];
+    this.targetZones = [];
     this.selectedNodeId = "left";
     this.hoveredNodeId = null;
     this.draggedNodeId = null;
@@ -107,6 +109,10 @@ export class Metronome {
 
   setBeatListener(listener) {
     this.onBeat = typeof listener === "function" ? listener : null;
+  }
+
+  setTargetZones(zones = []) {
+    this.targetZones = Array.isArray(zones) ? zones : [];
   }
 
   /**
@@ -503,6 +509,32 @@ export class Metronome {
       ctx.moveTo(node.minX, trackY);
       ctx.lineTo(node.maxX, trackY);
       ctx.stroke();
+
+      // Subtle cadence target zone bracket along the rail (if defined by level platforms)
+      const zone = this.targetZones.find((z) => z.nodeId === node.id);
+      if (zone) {
+        const zoneCenterX = node.minX + span * zone.targetRatio;
+        const zoneHalfW = span * zone.tolerance;
+        const zLeft = clamp(zoneCenterX - zoneHalfW, node.minX, node.maxX);
+        const zRight = clamp(zoneCenterX + zoneHalfW, node.minX, node.maxX);
+        const zoneActive = zone.state === "active";
+        const zoneMatched = (zone.matchFlash ?? 0) > 0.2;
+
+        ctx.fillStyle = zoneMatched
+          ? `rgba(126, 214, 198, ${0.26 + zone.matchFlash * 0.25})`
+          : zoneActive
+            ? "rgba(240, 177, 99, 0.22)"
+            : "rgba(201, 157, 102, 0.1)";
+        ctx.fillRect(zLeft, trackY - 12, zRight - zLeft, 24);
+
+        ctx.strokeStyle = zoneMatched
+          ? "rgba(154, 240, 224, 0.85)"
+          : zoneActive
+            ? "rgba(240, 177, 99, 0.72)"
+            : "rgba(201, 157, 102, 0.36)";
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(zLeft, trackY - 12, zRight - zLeft, 24);
+      }
 
       // Pendulum arm strictly synchronized to beatProgress + beatCount
       // Weight position modulates sweep amplitude for clear visual coupling

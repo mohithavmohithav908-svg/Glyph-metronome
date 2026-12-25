@@ -148,6 +148,11 @@ body {
   box-shadow: 0 0 10px rgba(220, 92, 58, 0.85);
 }
 
+.sync-dot.sync-match {
+  background: #8ae8d7;
+  box-shadow: 0 0 12px rgba(138, 232, 215, 0.9);
+}
+
 .hud-state-playing {
   color: #f3d2a2;
 }

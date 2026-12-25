@@ -5,6 +5,7 @@ import { GameState, StateManager } from "./systems/state.js";
 import { Player } from "./entities/player.js";
 import { BPM_STEP, Metronome } from "./entities/metronome.js";
 import { Crystal } from "./entities/crystal.js";
+import { PlatformSystem } from "./entities/platform.js";
 import { level1 } from "./levels/level1.js";
 import { level2 } from "./levels/level2.js";
 
@@ -31,8 +32,10 @@ export class Game {
       player: new Player(level1.playerSpawn),
       metronome: new Metronome(level1.metronomeConfig),
       crystal: new Crystal(level1.crystalSpawn),
+      platforms: new PlatformSystem(level1.platforms ?? []),
     };
 
+    this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
     this.entities.metronome.setBeatListener((beat) => this._handleBeat(beat));
     this.beatPopTimer = 0;
     this.introDismissed = false;
@@ -168,7 +171,12 @@ export class Game {
   _handleBeat(beat) {
     this.audio.playTick(beat.isAccent);
     this.beatPopTimer = 0.14;
+    this.entities.platforms.evaluateBeat(
+      beat,
+      this.entities.metronome.getNormalizedWeights()
+    );
     this._updateBeatHUD(beat);
+    this._updateSyncHUD();
   }
 
   loadLevel(levelId) {
@@ -177,6 +185,8 @@ export class Game {
     this.introDismissed = false;
     this.entities.player.reset(level.playerSpawn);
     this.entities.metronome.configure(level.metronomeConfig);
+    this.entities.platforms.configure(level.platforms ?? []);
+    this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
     this.entities.crystal.reset(level.crystalSpawn);
     this._updateHUD();
     this._syncIntroBanner(this.state.getState());
@@ -274,6 +284,8 @@ export class Game {
 
       this.entities.player.update(dt, this.input);
       this.entities.metronome.update(dt, this.input);
+      this.entities.platforms.update(dt, this.entities.metronome.getBeatState());
+      this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
       this.entities.crystal.update(dt, this.elapsedTime);
       this.renderer.setCursor(this.entities.metronome.getDesiredCursor());
       this._updateWeightsHUD();
@@ -343,17 +355,21 @@ export class Game {
     const atLimit = this.entities.metronome.nodes.some(
       (node) => node.boundaryHit === "min" || node.boundaryHit === "max"
     );
+    const matched = this.entities.platforms.lastMatchFlash > 0.2;
 
     let label = "ACTIVE";
     if (isPaused) {
       label = "HOLD";
+    } else if (matched) {
+      label = "MATCH";
     } else if (atLimit) {
       label = "LIMIT";
     }
 
     this.ui.hudSync.textContent = label;
     this.ui.hudSyncDot.classList.toggle("sync-paused", isPaused);
-    this.ui.hudSyncDot.classList.toggle("sync-limit", !isPaused && atLimit);
+    this.ui.hudSyncDot.classList.toggle("sync-match", !isPaused && matched);
+    this.ui.hudSyncDot.classList.toggle("sync-limit", !isPaused && !matched && atLimit);
   }
 
   _updateWeightsHUD() {

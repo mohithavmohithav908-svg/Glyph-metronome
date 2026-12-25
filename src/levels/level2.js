@@ -12,4 +12,5 @@ export const level2 = Object.freeze({
   playerSpawn: { x: 640, y: 552 },
   metronomeConfig: { centerX: 640, pivotY: 582, bpm: 96 },
   crystalSpawn: { x: 640, y: 398 },
+  platforms: Object.freeze([]),
 });
