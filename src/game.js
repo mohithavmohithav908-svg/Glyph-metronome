@@ -49,10 +49,13 @@ export class Game {
   _queryUI() {
     return {
       hud: document.getElementById("hud"),
+      hudLevelLabel: document.getElementById("hud-level-label"),
       hudLevel: document.getElementById("hud-level"),
       hudTempo: document.getElementById("hud-tempo"),
       hudBeatCount: document.getElementById("hud-beat-count"),
       hudBeatPips: Array.from(document.querySelectorAll("#hud-beat-pips .beat-pip")),
+      hudSync: document.getElementById("hud-sync"),
+      hudSyncDot: document.getElementById("hud-sync-dot"),
       hudWeights: document.getElementById("hud-weights"),
       hudCrystal: document.getElementById("hud-crystal"),
       hudState: document.getElementById("hud-state"),
@@ -248,11 +251,13 @@ export class Game {
       this.entities.crystal.update(dt, this.elapsedTime);
       this.renderer.setCursor(this.entities.metronome.getDesiredCursor());
       this._updateWeightsHUD();
+      this._updateSyncHUD();
 
       if (this.beatPopTimer > 0) {
         this.beatPopTimer = Math.max(0, this.beatPopTimer - dt);
         if (this.beatPopTimer === 0) {
           this.ui.hudBeatCount?.classList.remove("beat-pop");
+          this.ui.hudSyncDot?.classList.remove("beat-flash");
         }
       }
     } else {
@@ -289,8 +294,10 @@ export class Game {
       this.ui.hudBeatCount.textContent = String(beatState.beatCount).padStart(2, "0");
       if (beatState.beatCount > 0) {
         this.ui.hudBeatCount.classList.add("beat-pop");
+        this.ui.hudSyncDot?.classList.add("beat-flash");
       } else {
         this.ui.hudBeatCount.classList.remove("beat-pop");
+        this.ui.hudSyncDot?.classList.remove("beat-flash");
       }
     }
 
@@ -302,6 +309,27 @@ export class Game {
     }
   }
 
+  _updateSyncHUD() {
+    if (!this.ui.hudSync || !this.ui.hudSyncDot) return;
+
+    const currentState = this.state.getState();
+    const isPaused = currentState === GameState.PAUSED;
+    const atLimit = this.entities.metronome.nodes.some(
+      (node) => node.boundaryHit === "min" || node.boundaryHit === "max"
+    );
+
+    let label = "ACTIVE";
+    if (isPaused) {
+      label = "HOLD";
+    } else if (atLimit) {
+      label = "LIMIT";
+    }
+
+    this.ui.hudSync.textContent = label;
+    this.ui.hudSyncDot.classList.toggle("sync-paused", isPaused);
+    this.ui.hudSyncDot.classList.toggle("sync-limit", !isPaused && atLimit);
+  }
+
   _updateWeightsHUD() {
     if (!this.ui.hudWeights) return;
     const [left, right] = this.entities.metronome.getNormalizedWeights();
@@ -311,17 +339,32 @@ export class Game {
   }
 
   _updateHUD() {
+    if (this.ui.hudLevelLabel) {
+      this.ui.hudLevelLabel.textContent = `COURT ${this.currentLevel.id} / ${this.levels.length}`;
+    }
     if (this.ui.hudLevel) {
       this.ui.hudLevel.textContent = this.currentLevel.name;
     }
     this._updateTempoHUD();
     this._updateBeatHUD();
     this._updateWeightsHUD();
+    this._updateSyncHUD();
     if (this.ui.hudCrystal) {
       this.ui.hudCrystal.textContent = "STABLE";
     }
+
+    const currentState = this.state.getState();
     if (this.ui.hudState) {
-      this.ui.hudState.textContent = this.state.getState();
+      this.ui.hudState.textContent = currentState;
+      this.ui.hudState.classList.toggle("hud-state-playing", currentState === GameState.PLAYING);
+      this.ui.hudState.classList.toggle("hud-state-paused", currentState === GameState.PAUSED);
+    }
+
+    if (this.ui.btnPause) {
+      const isPaused = currentState === GameState.PAUSED;
+      this.ui.btnPause.textContent = isPaused ? "▶" : "❚❚";
+      this.ui.btnPause.title = isPaused ? "Resume (Esc)" : "Pause (Esc)";
+      this.ui.btnPause.setAttribute("aria-label", isPaused ? "Resume game" : "Pause game");
     }
   }
 

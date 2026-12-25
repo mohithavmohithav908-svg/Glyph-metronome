@@ -22,8 +22,8 @@
     <!-- HUD Foundation (visible during PLAYING / PAUSED preview) -->
     <header id="hud" class="hud hidden" aria-label="Game status">
       <div class="hud-group">
-        <div class="hud-card">
-          <span class="hud-label">COURT</span>
+        <div class="hud-card hud-card-level">
+          <span id="hud-level-label" class="hud-label">COURT 1 / 2</span>
           <span id="hud-level" class="hud-value">I — Monolith Court</span>
         </div>
         <div class="hud-card hud-card-tempo">
@@ -49,6 +49,13 @@
       </div>
 
       <div class="hud-group hud-group-center">
+        <div class="hud-card hud-card-accent hud-card-sync">
+          <span class="hud-label">SYNC</span>
+          <span class="sync-display">
+            <span id="hud-sync-dot" class="sync-dot" aria-hidden="true"></span>
+            <span id="hud-sync" class="hud-value">ACTIVE</span>
+          </span>
+        </div>
         <div class="hud-card hud-card-accent hud-card-wide">
           <span class="hud-label">WEIGHTS (L / R)</span>
           <span id="hud-weights" class="hud-value">50% &bull; 50%</span>
