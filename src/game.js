@@ -50,6 +50,7 @@ export class Game {
     this.checkpoints = new CheckpointManager();
     this.checkpoints.reset(level1.id);
     this.checkpointToastTimer = null;
+    this.prevWindPhase = "CALM";
     this.rhythm = new RhythmPatternController(level1.rhythmConfig ?? null);
     this.rhythm.configure(level1.rhythmConfig ?? null, level1.baseBpm);
     this.entities.platforms.applyPattern(this.rhythm.getCurrentPattern());
@@ -104,6 +105,10 @@ export class Game {
       btnBackToMenu: document.getElementById("btn-back-to-menu"),
       btnTempoDown: document.getElementById("btn-tempo-down"),
       btnTempoUp: document.getElementById("btn-tempo-up"),
+      btnAudioSettings: document.getElementById("btn-audio-settings"),
+      audioSettings: document.getElementById("audio-settings"),
+      sliderMusic: document.getElementById("slider-music"),
+      sliderSfx: document.getElementById("slider-sfx"),
       btnMute: document.getElementById("btn-mute"),
       btnPause: document.getElementById("btn-pause"),
       btnStatusPrimary: document.getElementById("btn-status-primary"),
@@ -150,6 +155,30 @@ export class Game {
     this.ui.btnTempoUp?.addEventListener("click", () => {
       this.audio.unlock();
       this.adjustTempo(BPM_STEP);
+    });
+
+    if (this.ui.sliderMusic) {
+      this.ui.sliderMusic.value = String(Math.round(this.audio.getMusicVolume() * 100));
+      this.ui.sliderMusic.addEventListener("input", (event) => {
+        this.audio.unlock();
+        this.audio.setMusicVolume(Number(event.target.value) / 100);
+      });
+    }
+
+    if (this.ui.sliderSfx) {
+      this.ui.sliderSfx.value = String(Math.round(this.audio.getSfxVolume() * 100));
+      this.ui.sliderSfx.addEventListener("input", (event) => {
+        this.audio.unlock();
+        this.audio.setSfxVolume(Number(event.target.value) / 100);
+      });
+    }
+
+    this.ui.btnAudioSettings?.addEventListener("click", () => {
+      this.audio.unlock();
+      if (!this.ui.audioSettings) return;
+      const willOpen = this.ui.audioSettings.classList.contains("hidden");
+      this.ui.audioSettings.classList.toggle("hidden", !willOpen);
+      this.ui.btnAudioSettings.setAttribute("aria-expanded", String(willOpen));
     });
 
     this.ui.btnMute?.addEventListener("click", () => {
@@ -237,9 +266,20 @@ export class Game {
     if (patternStep.patternChanged) {
       this.entities.platforms.applyPattern(patternStep.pattern);
     }
+    if (matchResult.allActiveMatched) {
+      this.audio.playPlatformMatch();
+    } else if (!matchResult.matchedAny && this.entities.platforms.platforms.some((p) => p.state === "active")) {
+      this.audio.playPlatformMiss();
+    }
     if (matchResult.matchedAny) {
       this.objectives.recordBeatMatch(true);
-      this.entities.puzzle.recordBeatMatch(true, this.entities.crystal.getBalanceState());
+      const sealed = this.entities.puzzle.recordBeatMatch(
+        true,
+        this.entities.crystal.getBalanceState()
+      );
+      if (sealed) {
+        this.audio.playGlyphSeal();
+      }
     }
     this._updateBeatHUD(beat);
     this._updateSyncHUD();
@@ -266,6 +306,7 @@ export class Game {
     this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
     this.entities.crystal.reset(level.crystalSpawn, level.crystalConfig ?? null);
     this.entities.wind.configure(Boolean(level.hasErodingWinds), level.windConfig ?? null);
+    this.prevWindPhase = "CALM";
     this.entities.puzzle.configure(level.puzzleConfig ?? null);
     this.objectives.configure(level.objectives ?? null);
     this.checkpoints.reset(level.id);
@@ -298,6 +339,7 @@ export class Game {
     this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
     this.entities.crystal.reset(level.crystalSpawn, level.crystalConfig ?? null);
     this.entities.wind.configure(Boolean(level.hasErodingWinds), level.windConfig ?? null);
+    this.prevWindPhase = "CALM";
 
     // Restore validated progress from the checkpoint
     if (snap.kind === "puzzle") {
@@ -333,6 +375,7 @@ export class Game {
           bpm,
         });
         if (activated) {
+          this.audio.playCheckpoint();
           this._showCheckpointToast(`CHECKPOINT: SEAL ${lastSeal.glyph}`);
         }
       }
@@ -352,6 +395,7 @@ export class Game {
         bpm,
       });
       if (activated) {
+        this.audio.playCheckpoint();
         this._showCheckpointToast("CHECKPOINT SAVED");
       }
     }
@@ -529,18 +573,27 @@ export class Game {
       this.entities.platforms.update(dt, this.entities.metronome.getBeatState());
       this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
       const windForce = this.entities.wind.update(dt);
+      const windSnap = this.entities.wind.getSnapshot();
+      if (windSnap.isGusting && this.prevWindPhase !== "GUST") {
+        this.audio.playWindGust();
+      }
+      this.prevWindPhase = windSnap.phase;
       if (windForce !== 0) {
         this.entities.crystal.applyExternalForce(windForce);
       }
       this.entities.crystal.update(dt, this.elapsedTime, this.input);
+      const crystalSnap = this.entities.crystal.getBalanceState();
+      if (crystalSnap.balanceState === "CRITICAL" || crystalSnap.balanceState === "EDGE") {
+        this.audio.playCrystalWarning();
+      }
       const outcomeCheck = this.entities.puzzle.enabled
         ? this.entities.puzzle.update(dt, {
-            crystalState: this.entities.crystal.getBalanceState(),
-            windState: this.entities.wind.getSnapshot(),
+            crystalState: crystalSnap,
+            windState: windSnap,
           })
         : this.objectives.update(dt, {
             normalizedWeights: this.entities.metronome.getNormalizedWeights(),
-            crystalState: this.entities.crystal.getBalanceState(),
+            crystalState: crystalSnap,
           });
       this.renderer.setCursor(this.entities.metronome.getDesiredCursor());
       this._updateWeightsHUD();
@@ -553,6 +606,7 @@ export class Game {
 
       if (outcomeCheck.justResolved) {
         if (outcomeCheck.outcome === "WIN") {
+          this.audio.playVictory();
           this.levelManager.completeLevel(this.currentLevel.id);
           this._syncLevelSelectUI();
           const hasNext = Boolean(this.levelManager.getNextLevel(this.currentLevel.id));
@@ -560,6 +614,7 @@ export class Game {
             hasNext ? GameState.LEVEL_COMPLETE : GameState.CAMPAIGN_COMPLETE
           );
         } else if (outcomeCheck.outcome === "LOSE") {
+          this.audio.playFailure();
           this.state.setState(GameState.GAME_OVER);
         }
         return;
@@ -815,6 +870,14 @@ export class Game {
       currentState === GameState.PLAYING || currentState === GameState.PAUSED;
     this.ui.hud?.classList.toggle("hidden", !showHud);
     this.ui.controlsHint?.classList.toggle("hidden", currentState !== GameState.PLAYING);
+    if (!showHud) {
+      this.ui.audioSettings?.classList.add("hidden");
+      this.ui.btnAudioSettings?.setAttribute("aria-expanded", "false");
+    }
+    this.audio.setAtmosphere(
+      currentState === GameState.PLAYING,
+      this.currentLevel.hasErodingWinds ? "intense" : "calm"
+    );
     this._syncIntroBanner(currentState);
 
     const nextLevel = this.levelManager.getNextLevel(this.currentLevel.id);

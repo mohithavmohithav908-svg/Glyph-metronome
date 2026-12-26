@@ -815,6 +815,34 @@ body {
   color: #8ae8d7;
 }
 
+.audio-settings {
+  position: fixed;
+  top: 72px;
+  right: 24px;
+  width: 216px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: rgba(16, 11, 8, 0.9);
+  border: 1px solid var(--panel-border);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(4px);
+  z-index: 16;
+}
+
+.audio-setting-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.audio-setting-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--glyph-amber);
+  cursor: pointer;
+}
+
 .level-card:hover,
 .level-card:focus-visible {
   outline: none;

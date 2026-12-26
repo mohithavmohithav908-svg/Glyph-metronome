@@ -80,6 +80,9 @@
           <span class="hud-label">STATE</span>
           <span id="hud-state" class="hud-value">PLAYING</span>
         </div>
+        <button id="btn-audio-settings" class="hud-button" type="button" title="Audio Settings" aria-expanded="false">
+          &#9881;
+        </button>
         <button id="btn-mute" class="hud-button" type="button" title="Toggle Audio">
           &#9834;
         </button>
@@ -88,6 +91,18 @@
         </button>
       </div>
     </header>
+
+    <!-- Compact Audio Volume Settings Popover -->
+    <aside id="audio-settings" class="audio-settings hidden" aria-label="Audio settings">
+      <div class="audio-setting-row">
+        <label class="hud-label" for="slider-music">AMBIENCE</label>
+        <input id="slider-music" type="range" min="0" max="100" value="45" />
+      </div>
+      <div class="audio-setting-row">
+        <label class="hud-label" for="slider-sfx">SFX</label>
+        <input id="slider-sfx" type="range" min="0" max="100" value="75" />
+      </div>
+    </aside>
 
     <!-- Non-blocking Level 1 Intro Banner -->
     <aside id="intro-banner" class="intro-banner hidden" aria-label="Level introduction">
