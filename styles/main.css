@@ -192,10 +192,22 @@ body {
 
 .hud-wind-warning {
   color: #f4bd72;
+  animation: hud-alert-pulse 900ms ease-in-out infinite alternate;
 }
 
 .hud-wind-gust {
   color: #f0825a;
+  animation: hud-alert-pulse 520ms ease-in-out infinite alternate;
+}
+
+@keyframes hud-alert-pulse {
+  from {
+    opacity: 0.78;
+  }
+  to {
+    opacity: 1;
+    text-shadow: 0 0 10px rgba(240, 130, 90, 0.55);
+  }
 }
 
 /* ==========================================================================
@@ -370,6 +382,7 @@ body {
 .hud-tempo-value {
   min-width: 68px;
   text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .hud-card-beat {
@@ -385,6 +398,7 @@ body {
 .hud-beat-count {
   min-width: 26px;
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   transition: transform 110ms ease, color 110ms ease;
 }
 
@@ -569,6 +583,16 @@ body {
   z-index: 20;
   background: rgba(7, 5, 4, 0.48);
   backdrop-filter: blur(3px);
+  animation: overlay-fade 180ms ease-out;
+}
+
+@keyframes overlay-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .monolith-panel {
@@ -682,6 +706,11 @@ body {
   background: rgba(58, 40, 26, 0.9);
   color: #fff3dd;
   transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4), 0 0 12px rgba(217, 141, 59, 0.16);
+}
+
+.glyph-button:active {
+  transform: translateY(0);
 }
 
 .glyph-button-primary {
@@ -884,6 +913,16 @@ body {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   color: var(--bone-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-note {
+  margin: 14px 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  color: var(--bone-dim);
+  opacity: 0.8;
 }
 
 .settings-toggle {
