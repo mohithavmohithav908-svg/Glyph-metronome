@@ -34,8 +34,9 @@ export class Game {
 
     this.levels = this.levelManager.getLevels();
     this.currentLevel = this.levelManager.getCurrentLevel();
-    this.transitionTimer = 0;
     this.transitionFadeTimer = null;
+    this._lastObjectivesHTML = "";
+    this._lastDangerWidth = "";
 
     this.entities = {
       player: new Player(level1.playerSpawn),
@@ -820,7 +821,9 @@ export class Game {
       label = "LIMIT";
     }
 
-    this.ui.hudSync.textContent = label;
+    if (this.ui.hudSync.textContent !== label) {
+      this.ui.hudSync.textContent = label;
+    }
     this.ui.hudSyncDot.classList.toggle("sync-paused", isPaused);
     this.ui.hudSyncDot.classList.toggle("sync-match", !isPaused && matched);
     this.ui.hudSyncDot.classList.toggle("sync-limit", !isPaused && !matched && atLimit);
@@ -831,13 +834,18 @@ export class Game {
     const [left, right] = this.entities.metronome.getNormalizedWeights();
     const leftPct = Math.round(left.ratio * 100);
     const rightPct = Math.round(right.ratio * 100);
-    this.ui.hudWeights.textContent = `${leftPct}% • ${rightPct}%`;
+    const nextText = `${leftPct}% • ${rightPct}%`;
+    if (this.ui.hudWeights.textContent !== nextText) {
+      this.ui.hudWeights.textContent = nextText;
+    }
   }
 
   _updateCrystalHUD() {
     if (!this.ui.hudCrystal) return;
     const { balanceState } = this.entities.crystal.getBalanceState();
-    this.ui.hudCrystal.textContent = balanceState;
+    if (this.ui.hudCrystal.textContent !== balanceState) {
+      this.ui.hudCrystal.textContent = balanceState;
+    }
     this.ui.hudCrystal.classList.toggle("hud-crystal-stable", balanceState === "STABLE");
     this.ui.hudCrystal.classList.toggle("hud-crystal-tipping", balanceState === "TIPPING");
     this.ui.hudCrystal.classList.toggle(
@@ -863,10 +871,13 @@ export class Game {
 
     if (usePuzzle) {
       if (this.ui.objectiveProgress) {
-        this.ui.objectiveProgress.textContent = `${puzzleSnap.completedCount} / ${puzzleSnap.totalCount}`;
+        const progressText = `${puzzleSnap.completedCount} / ${puzzleSnap.totalCount}`;
+        if (this.ui.objectiveProgress.textContent !== progressText) {
+          this.ui.objectiveProgress.textContent = progressText;
+        }
       }
 
-      this.ui.objectiveList.innerHTML = puzzleSnap.steps
+      const nextHTML = puzzleSnap.steps
         .map((step) => {
           const glyph = step.completed ? "◆" : step.isActive ? "◈" : "◇";
           const countText = step.completed
@@ -886,19 +897,29 @@ export class Game {
         })
         .join("");
 
+      if (this._lastObjectivesHTML !== nextHTML) {
+        this._lastObjectivesHTML = nextHTML;
+        this.ui.objectiveList.innerHTML = nextHTML;
+      }
+
       const showDanger = puzzleSnap.edgeDanger > 0.02;
       this.ui.crystalDangerWrap?.classList.toggle("hidden", !showDanger);
-      if (this.ui.crystalDangerFill) {
-        this.ui.crystalDangerFill.style.width = `${Math.round(puzzleSnap.edgeDanger * 100)}%`;
+      const nextWidth = `${Math.round(puzzleSnap.edgeDanger * 100)}%`;
+      if (this.ui.crystalDangerFill && this._lastDangerWidth !== nextWidth) {
+        this._lastDangerWidth = nextWidth;
+        this.ui.crystalDangerFill.style.width = nextWidth;
       }
       return;
     }
 
     if (this.ui.objectiveProgress) {
-      this.ui.objectiveProgress.textContent = `${objSnap.completedCount} / ${objSnap.totalCount}`;
+      const progressText = `${objSnap.completedCount} / ${objSnap.totalCount}`;
+      if (this.ui.objectiveProgress.textContent !== progressText) {
+        this.ui.objectiveProgress.textContent = progressText;
+      }
     }
 
-    this.ui.objectiveList.innerHTML = objSnap.objectives
+    const nextHTML = objSnap.objectives
       .map((obj) => {
         const glyph = obj.completed ? "◆" : "◇";
         const countText = obj.completed
@@ -916,10 +937,17 @@ export class Game {
       })
       .join("");
 
+    if (this._lastObjectivesHTML !== nextHTML) {
+      this._lastObjectivesHTML = nextHTML;
+      this.ui.objectiveList.innerHTML = nextHTML;
+    }
+
     const showDanger = objSnap.edgeDanger > 0.02;
     this.ui.crystalDangerWrap?.classList.toggle("hidden", !showDanger);
-    if (this.ui.crystalDangerFill) {
-      this.ui.crystalDangerFill.style.width = `${Math.round(objSnap.edgeDanger * 100)}%`;
+    const nextWidth = `${Math.round(objSnap.edgeDanger * 100)}%`;
+    if (this.ui.crystalDangerFill && this._lastDangerWidth !== nextWidth) {
+      this._lastDangerWidth = nextWidth;
+      this.ui.crystalDangerFill.style.width = nextWidth;
     }
   }
 

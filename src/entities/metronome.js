@@ -300,6 +300,9 @@ export class Metronome {
 
       this.beatPulse = 1;
       this.lastBeatWasAccent = isAccent;
+      if (this.pulseRings.length >= 8) {
+        this.pulseRings.shift();
+      }
       this.pulseRings.push({
         radius: 16,
         maxRadius: isAccent ? 128 : 88,
