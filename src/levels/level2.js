@@ -27,4 +27,10 @@ export const level2 = Object.freeze({
     gustDuration: 2.8,
     cooldownDuration: 1.8,
   }),
+  crystalConfig: Object.freeze({
+    windSensitivity: 1.0,
+    beamWindTorque: 0.0045,
+    linearDamping: 1.85,
+    playerTiltTorque: 2.75,
+  }),
 });

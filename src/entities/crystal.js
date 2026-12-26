@@ -27,12 +27,15 @@ export class Crystal {
     this.angularDamping = 5.6; // prevents unrealistic oscillation or jitter
     this.playerTiltTorque = 2.35; // rad/s^2 when player tilts beam with Q/E or J/L
     this.maxTilt = 0.34; // ~19.5 degrees safe mechanical limit
+    this.windSensitivity = 1.0; // multiplier for lateral wind force on crystal
+    this.beamWindTorque = 0.004; // rotational beam torque per unit wind force
 
     this.offset = 0; // position along beam relative to center pivot (px)
     this.velocity = 0; // velocity along beam (px/s)
     this.tilt = 0; // beam rotation angle (radians)
     this.tiltVelocity = 0; // angular velocity (rad/s)
-    this.externalForce = 0; // reserved hook for future milestones
+    this.externalForce = 0; // raw per-frame wind/external force input
+    this.smoothedWindForce = 0; // smoothed force for jitter-free response
     this.playerTiltInput = 0;
 
     this.stability = 1; // 1 = centered & calm, 0 = at edge / critical
@@ -42,14 +45,21 @@ export class Crystal {
     this.accumulator = 0;
   }
 
-  reset(position = {}) {
+  reset(position = {}, config = null) {
     this.x = position.x ?? 640;
     this.y = position.y ?? 398;
+    if (config) {
+      this.linearDamping = config.linearDamping ?? this.linearDamping;
+      this.playerTiltTorque = config.playerTiltTorque ?? this.playerTiltTorque;
+      this.windSensitivity = config.windSensitivity ?? this.windSensitivity;
+      this.beamWindTorque = config.beamWindTorque ?? this.beamWindTorque;
+    }
     this.offset = 0;
     this.velocity = 0;
     this.tilt = 0;
     this.tiltVelocity = 0;
     this.externalForce = 0;
+    this.smoothedWindForce = 0;
     this.playerTiltInput = 0;
     this.stability = 1;
     this.balanceState = "STABLE";
@@ -75,6 +85,7 @@ export class Crystal {
       balanceState: this.balanceState,
       edgeHit: this.edgeHit,
       atEdge: this.edgeHit !== null,
+      windForce: this.smoothedWindForce,
     };
   }
 
@@ -92,13 +103,22 @@ export class Crystal {
   }
 
   _stepPhysics(dt, playerTiltDir) {
-    // 1. Beam angular dynamics: crystal weight torque + restoring spring + player control
+    // Smooth external wind force so gusts ramp organically without sudden jumps
+    const targetWind = this.externalForce;
+    const windBlend = 1 - Math.exp(-9 * dt);
+    this.smoothedWindForce += (targetWind - this.smoothedWindForce) * windBlend;
+    if (Math.abs(this.smoothedWindForce) < 0.05 && targetWind === 0) {
+      this.smoothedWindForce = 0;
+    }
+
+    // 1. Beam angular dynamics: crystal weight torque + wind torque + restoring spring + player control
     const crystalTorque = this.offset * this.weightTorque;
+    const windTorque = this.smoothedWindForce * this.beamWindTorque;
     const springTorque = -this.tilt * this.restoringSpring;
     const dampingTorque = -this.tiltVelocity * this.angularDamping;
     const controlTorque = playerTiltDir * this.playerTiltTorque;
 
-    const angularAccel = crystalTorque + springTorque + dampingTorque + controlTorque;
+    const angularAccel = crystalTorque + windTorque + springTorque + dampingTorque + controlTorque;
     this.tiltVelocity += angularAccel * dt;
     this.tilt += this.tiltVelocity * dt;
 
@@ -112,8 +132,9 @@ export class Crystal {
 
     // 2. Crystal linear dynamics along the tilted beam surface
     const slopeAccel = this.gravity * Math.sin(this.tilt);
+    const windAccel = this.smoothedWindForce * this.windSensitivity;
     const dragAccel = -this.velocity * this.linearDamping;
-    const linearAccel = slopeAccel + dragAccel + this.externalForce;
+    const linearAccel = slopeAccel + windAccel + dragAccel;
 
     this.velocity += linearAccel * dt;
     this.offset += this.velocity * dt;
@@ -134,20 +155,20 @@ export class Crystal {
       this.edgeHit = null;
     }
 
-    // Decay edge flash & clear one-step external force
+    // Decay edge flash
     this.edgeFlash = Math.max(0, this.edgeFlash - dt * 2.4);
-    this.externalForce = 0;
 
-    // 4. Compute normalized stability and state label
+    // 4. Compute normalized stability and state label (including wind strain)
     const offsetRatio = clamp(Math.abs(this.offset) / this.edgeLimit, 0, 1);
     const tiltRatio = clamp(Math.abs(this.tilt) / this.maxTilt, 0, 1);
-    this.stability = clamp(1 - Math.max(offsetRatio, tiltRatio * 0.65), 0, 1);
+    const windStrain = clamp((Math.abs(this.smoothedWindForce) * this.windSensitivity) / 220, 0, 0.35);
+    this.stability = clamp(1 - Math.max(offsetRatio, tiltRatio * 0.65) - windStrain * 0.35, 0, 1);
 
     if (this.edgeHit !== null) {
       this.balanceState = "EDGE";
     } else if (offsetRatio >= 0.72 || tiltRatio >= 0.85) {
       this.balanceState = "CRITICAL";
-    } else if (offsetRatio >= 0.34 || tiltRatio >= 0.45) {
+    } else if (offsetRatio >= 0.34 || tiltRatio >= 0.45 || windStrain >= 0.18) {
       this.balanceState = "TIPPING";
     } else {
       this.balanceState = "STABLE";
@@ -169,6 +190,9 @@ export class Crystal {
       this._stepPhysics(FIXED_DT, this.playerTiltInput);
       this.accumulator -= FIXED_DT;
     }
+
+    // Clear per-frame external force after physics steps consume it
+    this.externalForce = 0;
   }
 
   render(ctx, time) {
@@ -278,8 +302,23 @@ export class Crystal {
     ctx.fill();
     ctx.stroke();
 
-    // Move to crystal's sliding offset along the beam
-    ctx.translate(this.offset, 0);
+    // Move to crystal's sliding offset along the beam (+ subtle tremor when CRITICAL/EDGE)
+    const tremor =
+      isEdge || isCritical ? Math.sin(time * 42) * (isEdge ? 2.4 : 1.3) : 0;
+    ctx.translate(this.offset + tremor, 0);
+
+    // Subtle lateral wind-push chevron when active desert wind pushes the crystal
+    const effectiveWind = this.smoothedWindForce * this.windSensitivity;
+    if (Math.abs(effectiveWind) > 12) {
+      const dir = Math.sign(effectiveWind);
+      ctx.strokeStyle = "rgba(244, 178, 108, 0.72)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(dir * 22, -10 - 6);
+      ctx.lineTo(dir * 30, -10);
+      ctx.lineTo(dir * 22, -10 + 6);
+      ctx.stroke();
+    }
 
     // Contact shadow resting on the beam surface
     ctx.fillStyle = "rgba(0, 0, 0, 0.42)";

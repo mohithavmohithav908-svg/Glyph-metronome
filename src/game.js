@@ -248,7 +248,7 @@ export class Game {
     this.entities.platforms.configure(level.platforms ?? []);
     this.entities.platforms.applyPattern(this.rhythm.getCurrentPattern());
     this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
-    this.entities.crystal.reset(level.crystalSpawn);
+    this.entities.crystal.reset(level.crystalSpawn, level.crystalConfig ?? null);
     this.entities.wind.configure(Boolean(level.hasErodingWinds), level.windConfig ?? null);
     this.objectives.configure(level.objectives ?? null);
 

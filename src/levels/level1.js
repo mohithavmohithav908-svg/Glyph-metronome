@@ -57,4 +57,10 @@ export const level1 = Object.freeze({
     tempoSteps: Object.freeze([72]),
     rampRate: 18,
   }),
+  crystalConfig: Object.freeze({
+    windSensitivity: 0,
+    beamWindTorque: 0,
+    linearDamping: 2.2,
+    playerTiltTorque: 2.4,
+  }),
 });
