@@ -5,6 +5,7 @@ import { ObjectiveSystem } from "./systems/objectives.js";
 import { LevelManager } from "./systems/levelManager.js";
 import { RhythmPatternController } from "./systems/rhythmPatterns.js";
 import { DesertWindSystem } from "./systems/desertWind.js";
+import { PuzzleSequenceSystem } from "./systems/puzzleSequence.js";
 import { GameState, StateManager } from "./systems/state.js";
 import { Player } from "./entities/player.js";
 import { BPM_STEP, Metronome } from "./entities/metronome.js";
@@ -39,6 +40,7 @@ export class Game {
       crystal: new Crystal(level1.crystalSpawn),
       platforms: new PlatformSystem(level1.platforms ?? []),
       wind: new DesertWindSystem(Boolean(level1.hasErodingWinds), level1.windConfig ?? null),
+      puzzle: new PuzzleSequenceSystem(level1.puzzleConfig ?? null),
     };
 
     this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
@@ -224,6 +226,7 @@ export class Game {
     }
     if (matchResult.matchedAny) {
       this.objectives.recordBeatMatch(true);
+      this.entities.puzzle.recordBeatMatch(true, this.entities.crystal.getBalanceState());
     }
     this._updateBeatHUD(beat);
     this._updateSyncHUD();
@@ -250,6 +253,7 @@ export class Game {
     this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
     this.entities.crystal.reset(level.crystalSpawn, level.crystalConfig ?? null);
     this.entities.wind.configure(Boolean(level.hasErodingWinds), level.windConfig ?? null);
+    this.entities.puzzle.configure(level.puzzleConfig ?? null);
     this.objectives.configure(level.objectives ?? null);
 
     this._updateHUD();
@@ -423,10 +427,15 @@ export class Game {
         this.entities.crystal.applyExternalForce(windForce);
       }
       this.entities.crystal.update(dt, this.elapsedTime, this.input);
-      const outcomeCheck = this.objectives.update(dt, {
-        normalizedWeights: this.entities.metronome.getNormalizedWeights(),
-        crystalState: this.entities.crystal.getBalanceState(),
-      });
+      const outcomeCheck = this.entities.puzzle.enabled
+        ? this.entities.puzzle.update(dt, {
+            crystalState: this.entities.crystal.getBalanceState(),
+            windState: this.entities.wind.getSnapshot(),
+          })
+        : this.objectives.update(dt, {
+            normalizedWeights: this.entities.metronome.getNormalizedWeights(),
+            crystalState: this.entities.crystal.getBalanceState(),
+          });
       this.renderer.setCursor(this.entities.metronome.getDesiredCursor());
       this._updateWeightsHUD();
       this._updateSyncHUD();
@@ -439,7 +448,10 @@ export class Game {
         if (outcomeCheck.outcome === "WIN") {
           this.levelManager.completeLevel(this.currentLevel.id);
           this._syncLevelSelectUI();
-          this.state.setState(GameState.LEVEL_COMPLETE);
+          const hasNext = Boolean(this.levelManager.getNextLevel(this.currentLevel.id));
+          this.state.setState(
+            hasNext ? GameState.LEVEL_COMPLETE : GameState.CAMPAIGN_COMPLETE
+          );
         } else if (outcomeCheck.outcome === "LOSE") {
           this.state.setState(GameState.GAME_OVER);
         }
@@ -551,19 +563,55 @@ export class Game {
     if (!this.ui.objectivePanel || !this.ui.objectiveList) return;
 
     const currentState = this.state.getState();
-    const snapshot = this.objectives.getSnapshot();
+    const puzzleSnap = this.entities.puzzle.getSnapshot();
+    const objSnap = this.objectives.getSnapshot();
+    const usePuzzle = puzzleSnap.enabled;
+    const enabled = usePuzzle ? puzzleSnap.enabled : objSnap.enabled;
     const visible =
-      snapshot.enabled &&
+      enabled &&
       (currentState === GameState.PLAYING || currentState === GameState.PAUSED);
 
     this.ui.objectivePanel.classList.toggle("hidden", !visible);
     if (!visible) return;
 
-    if (this.ui.objectiveProgress) {
-      this.ui.objectiveProgress.textContent = `${snapshot.completedCount} / ${snapshot.totalCount}`;
+    if (usePuzzle) {
+      if (this.ui.objectiveProgress) {
+        this.ui.objectiveProgress.textContent = `${puzzleSnap.completedCount} / ${puzzleSnap.totalCount}`;
+      }
+
+      this.ui.objectiveList.innerHTML = puzzleSnap.steps
+        .map((step) => {
+          const glyph = step.completed ? "◆" : step.isActive ? "◈" : "◇";
+          const countText = step.completed
+            ? "SEALED"
+            : step.isLocked
+              ? "LOCKED"
+              : step.type === "survive_gust"
+                ? `${step.progress.toFixed(1)}s`
+                : `${Math.floor(step.progress)}/${step.target}`;
+          return `<li class="objective-item${step.completed ? " done" : ""}">
+            <span class="objective-item-main">
+              <span class="objective-glyph">${glyph}</span>
+              <span>${step.glyph}: ${step.label}</span>
+            </span>
+            <span class="objective-count">${countText}</span>
+          </li>`;
+        })
+        .join("");
+
+      const showDanger = puzzleSnap.edgeDanger > 0.02;
+      this.ui.crystalDangerWrap?.classList.toggle("hidden", !showDanger);
+      if (this.ui.crystalDangerFill) {
+        this.ui.crystalDangerFill.style.width = `${Math.round(puzzleSnap.edgeDanger * 100)}%`;
+      }
+      return;
     }
 
-    this.ui.objectiveList.innerHTML = snapshot.objectives
+    if (this.ui.objectiveProgress) {
+      this.ui.objectiveProgress.textContent = `${objSnap.completedCount} / ${objSnap.totalCount}`;
+    }
+
+    this.ui.objectiveList.innerHTML = objSnap.objectives
       .map((obj) => {
         const glyph = obj.completed ? "◆" : "◇";
         const countText = obj.completed
@@ -581,10 +629,10 @@ export class Game {
       })
       .join("");
 
-    const showDanger = snapshot.edgeDanger > 0.02;
+    const showDanger = objSnap.edgeDanger > 0.02;
     this.ui.crystalDangerWrap?.classList.toggle("hidden", !showDanger);
     if (this.ui.crystalDangerFill) {
-      this.ui.crystalDangerFill.style.width = `${Math.round(snapshot.edgeDanger * 100)}%`;
+      this.ui.crystalDangerFill.style.width = `${Math.round(objSnap.edgeDanger * 100)}%`;
     }
   }
 

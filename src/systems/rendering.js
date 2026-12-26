@@ -114,6 +114,9 @@ export class Renderer {
 
     if (showEntities && entities) {
       const beatState = entities.metronome ? entities.metronome.getBeatState() : {};
+      if (entities.puzzle) {
+        entities.puzzle.render(ctx, time);
+      }
       if (entities.platforms) {
         entities.platforms.render(ctx, beatState);
       }
