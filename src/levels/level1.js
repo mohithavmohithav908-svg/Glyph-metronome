@@ -50,4 +50,11 @@ export const level1 = Object.freeze({
     targetSteadySeconds: 4,
     edgeGraceDuration: 1.6,
   }),
+  rhythmConfig: Object.freeze({
+    patterns: Object.freeze(["alternating_basic"]),
+    cycleMeasures: 2,
+    autoAdvance: false,
+    tempoSteps: Object.freeze([72]),
+    rampRate: 18,
+  }),
 });

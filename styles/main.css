@@ -117,6 +117,18 @@ body {
   min-width: 108px;
 }
 
+.hud-card-pattern {
+  min-width: 146px;
+}
+
+.hud-pattern-hit {
+  color: #8ae8d7;
+}
+
+.hud-pattern-miss {
+  color: #ee8264;
+}
+
 .sync-display {
   display: flex;
   align-items: center;

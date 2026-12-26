@@ -54,6 +54,21 @@ export class PlatformSystem {
   }
 
   /**
+   * Updates platform beat patterns in place without interrupting transitions
+   * or active visual flashes.
+   */
+  applyPattern(patternDef) {
+    if (!patternDef?.tracks) return;
+
+    for (const platform of this.platforms) {
+      const nextPattern = patternDef.tracks[platform.nodeId];
+      if (Array.isArray(nextPattern) && nextPattern.length > 0) {
+        platform.pattern = [...nextPattern];
+      }
+    }
+  }
+
+  /**
    * Returns target marker definitions for the metronome rail so players can
    * clearly see each platform's cadence matching zone.
    */

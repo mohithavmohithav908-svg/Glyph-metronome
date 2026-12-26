@@ -13,4 +13,11 @@ export const level2 = Object.freeze({
   metronomeConfig: { centerX: 640, pivotY: 582, bpm: 96 },
   crystalSpawn: { x: 640, y: 398 },
   platforms: Object.freeze([]),
+  rhythmConfig: Object.freeze({
+    patterns: Object.freeze(["mirror_pulse", "syncopated_shift", "convergence"]),
+    cycleMeasures: 2,
+    autoAdvance: true,
+    tempoSteps: Object.freeze([96, 108, 120]),
+    rampRate: 16,
+  }),
 });

@@ -3,6 +3,7 @@ import { Renderer } from "./systems/rendering.js";
 import { AudioEngine } from "./systems/audio.js";
 import { ObjectiveSystem } from "./systems/objectives.js";
 import { LevelManager } from "./systems/levelManager.js";
+import { RhythmPatternController } from "./systems/rhythmPatterns.js";
 import { GameState, StateManager } from "./systems/state.js";
 import { Player } from "./entities/player.js";
 import { BPM_STEP, Metronome } from "./entities/metronome.js";
@@ -41,6 +42,9 @@ export class Game {
     this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
     this.entities.metronome.setBeatListener((beat) => this._handleBeat(beat));
     this.objectives = new ObjectiveSystem(level1.objectives ?? null);
+    this.rhythm = new RhythmPatternController(level1.rhythmConfig ?? null);
+    this.rhythm.configure(level1.rhythmConfig ?? null, level1.baseBpm);
+    this.entities.platforms.applyPattern(this.rhythm.getCurrentPattern());
     this.beatPopTimer = 0;
     this.introDismissed = false;
 
@@ -64,6 +68,7 @@ export class Game {
       hudBeatPips: Array.from(document.querySelectorAll("#hud-beat-pips .beat-pip")),
       hudSync: document.getElementById("hud-sync"),
       hudSyncDot: document.getElementById("hud-sync-dot"),
+      hudPattern: document.getElementById("hud-pattern"),
       hudWeights: document.getElementById("hud-weights"),
       hudCrystal: document.getElementById("hud-crystal"),
       hudState: document.getElementById("hud-state"),
@@ -197,7 +202,8 @@ export class Game {
   }
 
   adjustTempo(delta) {
-    this.entities.metronome.adjustBpm(delta);
+    const nextBpm = this.entities.metronome.adjustBpm(delta);
+    this.rhythm.overrideTargetBpm(nextBpm);
     this._updateTempoHUD();
   }
 
@@ -208,11 +214,16 @@ export class Game {
       beat,
       this.entities.metronome.getNormalizedWeights()
     );
+    const patternStep = this.rhythm.onBeat(beat, matchResult);
+    if (patternStep.patternChanged) {
+      this.entities.platforms.applyPattern(patternStep.pattern);
+    }
     if (matchResult.matchedAny) {
       this.objectives.recordBeatMatch(true);
     }
     this._updateBeatHUD(beat);
     this._updateSyncHUD();
+    this._updatePatternHUD();
     this._updateObjectivesHUD();
   }
 
@@ -229,7 +240,9 @@ export class Game {
 
     this.entities.player.reset(level.playerSpawn);
     this.entities.metronome.configure(level.metronomeConfig);
+    this.rhythm.configure(level.rhythmConfig ?? null, level.baseBpm);
     this.entities.platforms.configure(level.platforms ?? []);
+    this.entities.platforms.applyPattern(this.rhythm.getCurrentPattern());
     this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
     this.entities.crystal.reset(level.crystalSpawn);
     this.objectives.configure(level.objectives ?? null);
@@ -392,6 +405,11 @@ export class Game {
       }
 
       this.entities.player.update(dt, this.input);
+      const rampedBpm = this.rhythm.update(dt);
+      if (Math.abs(rampedBpm - this.entities.metronome.getBpm()) >= 0.5) {
+        this.entities.metronome.setBpm(rampedBpm);
+        this._updateTempoHUD();
+      }
       this.entities.metronome.update(dt, this.input);
       this.entities.platforms.update(dt, this.entities.metronome.getBeatState());
       this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
@@ -403,6 +421,7 @@ export class Game {
       this.renderer.setCursor(this.entities.metronome.getDesiredCursor());
       this._updateWeightsHUD();
       this._updateSyncHUD();
+      this._updatePatternHUD();
       this._updateCrystalHUD();
       this._updateObjectivesHUD();
 
@@ -559,6 +578,14 @@ export class Game {
     }
   }
 
+  _updatePatternHUD() {
+    if (!this.ui.hudPattern) return;
+    const snap = this.rhythm.getSnapshot(this.entities.metronome.getBeatState());
+    this.ui.hudPattern.textContent = `${snap.patternName} (${snap.upcoming.label})`;
+    this.ui.hudPattern.classList.toggle("hud-pattern-hit", snap.lastBeatResult === "hit");
+    this.ui.hudPattern.classList.toggle("hud-pattern-miss", snap.lastBeatResult === "miss");
+  }
+
   _updateHUD() {
     if (this.ui.hudLevelLabel) {
       this.ui.hudLevelLabel.textContent = `COURT ${this.currentLevel.id} / ${this.levels.length}`;
@@ -570,6 +597,7 @@ export class Game {
     this._updateBeatHUD();
     this._updateWeightsHUD();
     this._updateSyncHUD();
+    this._updatePatternHUD();
     this._updateCrystalHUD();
     this._updateObjectivesHUD();
 
