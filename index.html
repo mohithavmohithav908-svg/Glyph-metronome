@@ -160,6 +160,9 @@
           <button id="btn-level-select" class="glyph-button" type="button">
             SELECT COURT
           </button>
+          <button id="btn-open-settings" class="glyph-button" type="button">
+            SETTINGS
+          </button>
         </nav>
 
         <footer class="menu-footer">
@@ -202,6 +205,55 @@
         <div class="panel-actions">
           <button id="btn-back-to-menu" class="glyph-button" type="button">
             RETURN
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings Overlay -->
+    <section id="settings-screen" class="overlay-screen hidden" aria-label="Game settings">
+      <div class="monolith-panel settings-panel">
+        <div class="glyph-crest" aria-hidden="true">&#9671; &#9881; &#9671;</div>
+        <p class="eyebrow">ARCHIVE PREFERENCES</p>
+        <h2 class="section-title">SETTINGS</h2>
+
+        <div class="settings-grid">
+          <label class="settings-row" for="set-master-vol">
+            <span class="settings-label">MASTER VOLUME</span>
+            <span id="val-master-vol" class="settings-value">100%</span>
+            <input id="set-master-vol" type="range" min="0" max="100" value="100" />
+          </label>
+          <label class="settings-row" for="set-music-vol">
+            <span class="settings-label">AMBIENCE VOLUME</span>
+            <span id="val-music-vol" class="settings-value">45%</span>
+            <input id="set-music-vol" type="range" min="0" max="100" value="45" />
+          </label>
+          <label class="settings-row" for="set-sfx-vol">
+            <span class="settings-label">SFX VOLUME</span>
+            <span id="val-sfx-vol" class="settings-value">75%</span>
+            <input id="set-sfx-vol" type="range" min="0" max="100" value="75" />
+          </label>
+          <div class="settings-row settings-row-inline">
+            <span class="settings-label">AUDIO MUTE</span>
+            <button id="set-mute-toggle" class="settings-toggle" type="button">OFF</button>
+          </div>
+          <label class="settings-row" for="set-sensitivity">
+            <span class="settings-label">CONTROL SENSITIVITY</span>
+            <span id="val-sensitivity" class="settings-value">1.0x</span>
+            <input id="set-sensitivity" type="range" min="60" max="160" step="10" value="100" />
+          </label>
+          <div class="settings-row settings-row-inline">
+            <span class="settings-label">VISUAL QUALITY</span>
+            <button id="set-quality-toggle" class="settings-toggle" type="button">HIGH</button>
+          </div>
+        </div>
+
+        <div class="settings-actions">
+          <button id="btn-reset-settings" class="glyph-button" type="button">
+            RESET DEFAULTS
+          </button>
+          <button id="btn-settings-back" class="glyph-button glyph-button-primary" type="button">
+            BACK
           </button>
         </div>
       </div>

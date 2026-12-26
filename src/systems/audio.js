@@ -21,6 +21,7 @@ export class AudioEngine {
 
     const prefs = this._loadPrefs();
     this.muted = Boolean(prefs.muted);
+    this.masterVolume = clamp01(prefs.masterVolume ?? 1.0);
     this.musicVolume = clamp01(prefs.musicVolume ?? 0.45);
     this.sfxVolume = clamp01(prefs.sfxVolume ?? 0.75);
 
@@ -97,13 +98,24 @@ export class AudioEngine {
   _applyVolumes() {
     if (!this.ctx || !this.masterGain || !this.musicGain || !this.sfxGain) return;
     const now = this.ctx.currentTime;
-    this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 1, now, 0.02);
+    this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.masterVolume, now, 0.02);
     this.musicGain.gain.setTargetAtTime(this.musicVolume, now, 0.03);
     this.sfxGain.gain.setTargetAtTime(this.sfxVolume, now, 0.02);
   }
 
   isMuted() {
     return this.muted;
+  }
+
+  getMasterVolume() {
+    return this.masterVolume;
+  }
+
+  setMasterVolume(value) {
+    this.masterVolume = clamp01(value);
+    this._applyVolumes();
+    this._savePrefs();
+    return this.masterVolume;
   }
 
   getMusicVolume() {

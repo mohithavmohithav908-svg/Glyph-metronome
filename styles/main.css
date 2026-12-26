@@ -843,6 +843,74 @@ body {
   cursor: pointer;
 }
 
+.settings-panel {
+  width: min(540px, 100%);
+}
+
+.settings-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+  margin-bottom: 24px;
+}
+
+.settings-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  align-items: center;
+}
+
+.settings-row input[type="range"] {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: var(--glyph-amber);
+  cursor: pointer;
+}
+
+.settings-row-inline {
+  padding-top: 2px;
+}
+
+.settings-label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  color: var(--sand-light);
+}
+
+.settings-value {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--bone-text);
+}
+
+.settings-toggle {
+  min-width: 74px;
+  padding: 6px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  color: var(--bone-text);
+  background: rgba(34, 24, 17, 0.88);
+  border: 1px solid rgba(201, 157, 102, 0.45);
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.settings-toggle:hover {
+  border-color: var(--glyph-amber);
+  background: rgba(58, 40, 26, 0.94);
+}
+
+.settings-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .level-card:hover,
 .level-card:focus-visible {
   outline: none;

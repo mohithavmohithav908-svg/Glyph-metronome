@@ -7,6 +7,7 @@ import { RhythmPatternController } from "./systems/rhythmPatterns.js";
 import { DesertWindSystem } from "./systems/desertWind.js";
 import { PuzzleSequenceSystem } from "./systems/puzzleSequence.js";
 import { CheckpointManager } from "./systems/checkpoints.js";
+import { SettingsManager } from "./systems/settings.js";
 import { GameState, StateManager } from "./systems/state.js";
 import { Player } from "./entities/player.js";
 import { BPM_STEP, Metronome } from "./entities/metronome.js";
@@ -24,6 +25,7 @@ export class Game {
     this.canvas = canvas;
     this.renderer = new Renderer(canvas);
     this.audio = new AudioEngine();
+    this.settings = new SettingsManager();
     this.input = new InputManager(canvas, {
       screenToWorld: (clientX, clientY) => this.renderer.screenToWorld(clientX, clientY),
     });
@@ -63,6 +65,7 @@ export class Game {
     this.isRunning = false;
 
     this.ui = this._queryUI();
+    this._applySettings(this.settings.getAll());
     this._bindEvents();
     this._syncUI(this.state.getState());
   }
@@ -102,7 +105,21 @@ export class Game {
       statusMessage: document.getElementById("status-message"),
       btnPlay: document.getElementById("btn-play"),
       btnLevelSelect: document.getElementById("btn-level-select"),
+      btnOpenSettings: document.getElementById("btn-open-settings"),
       btnBackToMenu: document.getElementById("btn-back-to-menu"),
+      settingsScreen: document.getElementById("settings-screen"),
+      btnSettingsBack: document.getElementById("btn-settings-back"),
+      btnResetSettings: document.getElementById("btn-reset-settings"),
+      setMasterVol: document.getElementById("set-master-vol"),
+      valMasterVol: document.getElementById("val-master-vol"),
+      setMusicVol: document.getElementById("set-music-vol"),
+      valMusicVol: document.getElementById("val-music-vol"),
+      setSfxVol: document.getElementById("set-sfx-vol"),
+      valSfxVol: document.getElementById("val-sfx-vol"),
+      setMuteToggle: document.getElementById("set-mute-toggle"),
+      setSensitivity: document.getElementById("set-sensitivity"),
+      valSensitivity: document.getElementById("val-sensitivity"),
+      setQualityToggle: document.getElementById("set-quality-toggle"),
       btnTempoDown: document.getElementById("btn-tempo-down"),
       btnTempoUp: document.getElementById("btn-tempo-up"),
       btnAudioSettings: document.getElementById("btn-audio-settings"),
@@ -146,6 +163,61 @@ export class Game {
       this.state.setState(GameState.LEVEL_SELECT);
     });
 
+    this.ui.btnOpenSettings?.addEventListener("click", () => {
+      this.audio.unlock();
+      this._syncSettingsUI();
+      this.ui.settingsScreen?.classList.remove("hidden");
+    });
+
+    this.ui.btnSettingsBack?.addEventListener("click", () => {
+      this.ui.settingsScreen?.classList.add("hidden");
+    });
+
+    this.ui.btnResetSettings?.addEventListener("click", () => {
+      const defaults = this.settings.resetToDefaults();
+      this._applySettings(defaults);
+      this._syncSettingsUI();
+    });
+
+    this.ui.setMasterVol?.addEventListener("input", (event) => {
+      this.audio.unlock();
+      this._applySettings(this.settings.update({ masterVolume: Number(event.target.value) / 100 }));
+      this._syncSettingsUI();
+    });
+
+    this.ui.setMusicVol?.addEventListener("input", (event) => {
+      this.audio.unlock();
+      this._applySettings(this.settings.update({ musicVolume: Number(event.target.value) / 100 }));
+      this._syncSettingsUI();
+    });
+
+    this.ui.setSfxVol?.addEventListener("input", (event) => {
+      this.audio.unlock();
+      this._applySettings(this.settings.update({ sfxVolume: Number(event.target.value) / 100 }));
+      this._syncSettingsUI();
+    });
+
+    this.ui.setMuteToggle?.addEventListener("click", () => {
+      this.audio.unlock();
+      const current = this.settings.getAll();
+      this._applySettings(this.settings.update({ muted: !current.muted }));
+      this._syncSettingsUI();
+    });
+
+    this.ui.setSensitivity?.addEventListener("input", (event) => {
+      this._applySettings(
+        this.settings.update({ controlSensitivity: Number(event.target.value) / 100 })
+      );
+      this._syncSettingsUI();
+    });
+
+    this.ui.setQualityToggle?.addEventListener("click", () => {
+      const current = this.settings.getAll();
+      const next = current.visualQuality === "HIGH" ? "LOW" : "HIGH";
+      this._applySettings(this.settings.update({ visualQuality: next }));
+      this._syncSettingsUI();
+    });
+
     this.ui.btnBackToMenu?.addEventListener("click", () => {
       this.state.setState(GameState.MAIN_MENU);
     });
@@ -164,7 +236,8 @@ export class Game {
       this.ui.sliderMusic.value = String(Math.round(this.audio.getMusicVolume() * 100));
       this.ui.sliderMusic.addEventListener("input", (event) => {
         this.audio.unlock();
-        this.audio.setMusicVolume(Number(event.target.value) / 100);
+        this._applySettings(this.settings.update({ musicVolume: Number(event.target.value) / 100 }));
+        this._syncSettingsUI();
       });
     }
 
@@ -172,7 +245,8 @@ export class Game {
       this.ui.sliderSfx.value = String(Math.round(this.audio.getSfxVolume() * 100));
       this.ui.sliderSfx.addEventListener("input", (event) => {
         this.audio.unlock();
-        this.audio.setSfxVolume(Number(event.target.value) / 100);
+        this._applySettings(this.settings.update({ sfxVolume: Number(event.target.value) / 100 }));
+        this._syncSettingsUI();
       });
     }
 
@@ -186,11 +260,9 @@ export class Game {
 
     this.ui.btnMute?.addEventListener("click", () => {
       this.audio.unlock();
-      const muted = this.audio.toggleMute();
-      this.ui.btnMute.classList.toggle("muted", muted);
-      this.ui.btnMute.setAttribute("aria-pressed", String(muted));
-      this.ui.btnMute.title = muted ? "Unmute Audio" : "Mute Audio";
-      this.ui.btnMute.textContent = muted ? "✕" : "♪";
+      const current = this.settings.getAll();
+      this._applySettings(this.settings.update({ muted: !current.muted }));
+      this._syncSettingsUI();
     });
 
     this.ui.btnDismissIntro?.addEventListener("click", () => {
@@ -308,6 +380,7 @@ export class Game {
     this.entities.platforms.applyPattern(this.rhythm.getCurrentPattern());
     this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
     this.entities.crystal.reset(level.crystalSpawn, level.crystalConfig ?? null);
+    this._applySettings(this.settings.getAll());
     this.entities.wind.configure(Boolean(level.hasErodingWinds), level.windConfig ?? null);
     this.prevWindPhase = "CALM";
     this.entities.puzzle.configure(level.puzzleConfig ?? null);
@@ -341,6 +414,7 @@ export class Game {
     this.entities.platforms.applyPattern(this.rhythm.getCurrentPattern());
     this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
     this.entities.crystal.reset(level.crystalSpawn, level.crystalConfig ?? null);
+    this._applySettings(this.settings.getAll());
     this.entities.wind.configure(Boolean(level.hasErodingWinds), level.windConfig ?? null);
     this.prevWindPhase = "CALM";
 
@@ -519,9 +593,57 @@ export class Game {
     this.rafId = requestAnimationFrame((ts) => this._loop(ts));
   }
 
+  _applySettings(settings) {
+    this.audio.setMasterVolume(settings.masterVolume);
+    this.audio.setMusicVolume(settings.musicVolume);
+    this.audio.setSfxVolume(settings.sfxVolume);
+    this.audio.setMuted(settings.muted);
+    this.renderer.setVisualQuality(settings.visualQuality);
+
+    const sens = settings.controlSensitivity ?? 1.0;
+    this.entities.metronome.keyboardSpeed = 340 * sens;
+    const baseTiltTorque = this.currentLevel?.crystalConfig?.playerTiltTorque ?? 2.4;
+    this.entities.crystal.playerTiltTorque = baseTiltTorque * sens;
+
+    if (this.ui.btnMute) {
+      this.ui.btnMute.classList.toggle("muted", settings.muted);
+      this.ui.btnMute.setAttribute("aria-pressed", String(settings.muted));
+      this.ui.btnMute.title = settings.muted ? "Unmute Audio" : "Mute Audio";
+      this.ui.btnMute.textContent = settings.muted ? "✕" : "♪";
+    }
+    if (this.ui.sliderMusic) {
+      this.ui.sliderMusic.value = String(Math.round(settings.musicVolume * 100));
+    }
+    if (this.ui.sliderSfx) {
+      this.ui.sliderSfx.value = String(Math.round(settings.sfxVolume * 100));
+    }
+  }
+
+  _syncSettingsUI() {
+    const s = this.settings.getAll();
+    if (this.ui.setMasterVol) this.ui.setMasterVol.value = String(Math.round(s.masterVolume * 100));
+    if (this.ui.valMasterVol) this.ui.valMasterVol.textContent = `${Math.round(s.masterVolume * 100)}%`;
+    if (this.ui.setMusicVol) this.ui.setMusicVol.value = String(Math.round(s.musicVolume * 100));
+    if (this.ui.valMusicVol) this.ui.valMusicVol.textContent = `${Math.round(s.musicVolume * 100)}%`;
+    if (this.ui.setSfxVol) this.ui.setSfxVol.value = String(Math.round(s.sfxVolume * 100));
+    if (this.ui.valSfxVol) this.ui.valSfxVol.textContent = `${Math.round(s.sfxVolume * 100)}%`;
+    if (this.ui.setMuteToggle) this.ui.setMuteToggle.textContent = s.muted ? "ON" : "OFF";
+    if (this.ui.setSensitivity) {
+      this.ui.setSensitivity.value = String(Math.round(s.controlSensitivity * 100));
+    }
+    if (this.ui.valSensitivity) {
+      this.ui.valSensitivity.textContent = `${s.controlSensitivity.toFixed(1)}x`;
+    }
+    if (this.ui.setQualityToggle) this.ui.setQualityToggle.textContent = s.visualQuality;
+  }
+
   _update(dt) {
-    // Allow Escape to toggle pause while playing or paused
+    // Allow Escape to close settings, toggle pause, or return to menu
     if (this.input.wasKeyPressed("Escape")) {
+      if (this.ui.settingsScreen && !this.ui.settingsScreen.classList.contains("hidden")) {
+        this.ui.settingsScreen.classList.add("hidden");
+        return;
+      }
       if (this.state.is(GameState.PLAYING)) {
         this.state.setState(GameState.PAUSED);
       } else if (this.state.is(GameState.PAUSED)) {

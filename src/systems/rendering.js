@@ -18,6 +18,7 @@ export class Renderer {
       offsetX: 0,
       offsetY: 0,
     };
+    this.visualQuality = "HIGH";
 
     this.dustMotes = Array.from({ length: 44 }, (_, index) => ({
       x: ((index * 173) % VIRTUAL_WIDTH),
@@ -75,6 +76,10 @@ export class Renderer {
       x: (localX - offsetX) / scale,
       y: (localY - offsetY) / scale,
     };
+  }
+
+  setVisualQuality(quality = "HIGH") {
+    this.visualQuality = quality === "LOW" ? "LOW" : "HIGH";
   }
 
   setCursor(cursor = "default") {
@@ -460,8 +465,10 @@ export class Renderer {
       ctx.fill();
     }
 
-    // Draw recycled rising embers
-    for (const ember of this.embers) {
+    // Draw recycled rising embers (reduced density on LOW quality)
+    const emberStep = this.visualQuality === "LOW" ? 2 : 1;
+    for (let i = 0; i < this.embers.length; i += emberStep) {
+      const ember = this.embers[i];
       const alpha = Math.max(0, (1 - ember.life) * 0.72);
       ctx.fillStyle = `rgba(255, 198, 108, ${alpha})`;
       ctx.beginPath();
