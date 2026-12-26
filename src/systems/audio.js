@@ -1,5 +1,3 @@
-const STORAGE_KEY = "glyph_metronome_audio_prefs_v1";
-
 function clamp01(value) {
   const num = Number(value);
   if (Number.isNaN(num)) return 0.7;
@@ -8,8 +6,9 @@ function clamp01(value) {
 
 /**
  * Centralized procedural Web Audio API engine for G0734 – Glyph Metronome.
- * Provides separate music/atmosphere and SFX buses, local preference persistence,
- * cooldown-guarded gameplay SFX, and calm vs tense ambient drones per level.
+ * Provides separate master, ambience/music, and SFX buses, cooldown-guarded
+ * gameplay SFX, and calm vs intense ambient drones per level.
+ * Persistence is owned by SettingsManager.
  */
 export class AudioEngine {
   constructor() {
@@ -19,42 +18,15 @@ export class AudioEngine {
     this.sfxGain = null;
     this.unlocked = false;
 
-    const prefs = this._loadPrefs();
-    this.muted = Boolean(prefs.muted);
-    this.masterVolume = clamp01(prefs.masterVolume ?? 1.0);
-    this.musicVolume = clamp01(prefs.musicVolume ?? 0.45);
-    this.sfxVolume = clamp01(prefs.sfxVolume ?? 0.75);
+    this.muted = false;
+    this.masterVolume = 1.0;
+    this.musicVolume = 0.45;
+    this.sfxVolume = 0.75;
 
     this.atmosphereNodes = null;
     this.atmosphereMode = "calm"; // "calm" | "intense"
     this.atmosphereActive = false;
     this.lastSfxTime = new Map();
-  }
-
-  _loadPrefs() {
-    try {
-      if (typeof window === "undefined" || !window.localStorage) return {};
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  }
-
-  _savePrefs() {
-    try {
-      if (typeof window === "undefined" || !window.localStorage) return;
-      window.localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          muted: this.muted,
-          musicVolume: this.musicVolume,
-          sfxVolume: this.sfxVolume,
-        })
-      );
-    } catch {
-      // Ignore storage errors (private mode, quotas)
-    }
   }
 
   unlock() {
@@ -114,7 +86,6 @@ export class AudioEngine {
   setMasterVolume(value) {
     this.masterVolume = clamp01(value);
     this._applyVolumes();
-    this._savePrefs();
     return this.masterVolume;
   }
 
@@ -129,27 +100,23 @@ export class AudioEngine {
   setMusicVolume(value) {
     this.musicVolume = clamp01(value);
     this._applyVolumes();
-    this._savePrefs();
     return this.musicVolume;
   }
 
   setSfxVolume(value) {
     this.sfxVolume = clamp01(value);
     this._applyVolumes();
-    this._savePrefs();
     return this.sfxVolume;
   }
 
   setMuted(muted) {
     this.muted = Boolean(muted);
     this._applyVolumes();
-    this._savePrefs();
   }
 
   toggleMute() {
     this.muted = !this.muted;
     this._applyVolumes();
-    this._savePrefs();
     return this.muted;
   }
 

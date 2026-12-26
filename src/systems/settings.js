@@ -1,4 +1,5 @@
 const SETTINGS_STORAGE_KEY = "glyph_metronome_settings_v1";
+const LEGACY_AUDIO_STORAGE_KEY = "glyph_metronome_audio_prefs_v1";
 
 export const DEFAULT_SETTINGS = Object.freeze({
   masterVolume: 1.0,
@@ -48,8 +49,20 @@ export class SettingsManager {
         return { ...DEFAULT_SETTINGS };
       }
       const raw = window.localStorage.getItem(this.storageKey);
-      if (!raw) return { ...DEFAULT_SETTINGS };
-      return sanitizeSettings(JSON.parse(raw));
+      if (raw) {
+        return sanitizeSettings(JSON.parse(raw));
+      }
+
+      // One-time migration fallback from legacy Milestone 16 audio prefs
+      const legacyRaw = window.localStorage.getItem(LEGACY_AUDIO_STORAGE_KEY);
+      if (legacyRaw) {
+        const migrated = sanitizeSettings(JSON.parse(legacyRaw));
+        window.localStorage.setItem(this.storageKey, JSON.stringify(migrated));
+        window.localStorage.removeItem(LEGACY_AUDIO_STORAGE_KEY);
+        return migrated;
+      }
+
+      return { ...DEFAULT_SETTINGS };
     } catch {
       return { ...DEFAULT_SETTINGS };
     }
