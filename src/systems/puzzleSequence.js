@@ -223,6 +223,20 @@ export class PuzzleSequenceSystem {
     ctx.lineTo(startX + (this.steps.length - 1) * spacing, y);
     ctx.stroke();
 
+    // Illuminated energy bridge connecting completed seals
+    for (let i = 0; i < this.steps.length - 1; i += 1) {
+      if (this.steps[i].completed) {
+        const x1 = startX + i * spacing;
+        const x2 = x1 + spacing;
+        ctx.strokeStyle = "rgba(138, 232, 215, 0.62)";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(x1, y);
+        ctx.lineTo(x2, y);
+        ctx.stroke();
+      }
+    }
+
     for (let i = 0; i < this.steps.length; i += 1) {
       const step = this.steps[i];
       const sx = startX + i * spacing;

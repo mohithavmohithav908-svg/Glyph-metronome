@@ -336,6 +336,18 @@ export class Crystal {
     ctx.arc(0, -10, glowRadius, 0, Math.PI * 2);
     ctx.fill();
 
+    // Subtle pulsing stability ring communicating calm / tipping / critical states
+    const ringAlpha = isEdge || isCritical
+      ? 0.42 + Math.sin(time * 12) * 0.22
+      : isTipping
+        ? 0.28 + Math.sin(time * 5) * 0.1
+        : 0.16;
+    ctx.strokeStyle = `rgba(${glowRGB}, ${ringAlpha})`;
+    ctx.lineWidth = isEdge || isCritical ? 1.8 : 1.1;
+    ctx.beginPath();
+    ctx.arc(0, -10, isEdge || isCritical ? 30 + Math.sin(time * 10) * 3 : 26, 0, Math.PI * 2);
+    ctx.stroke();
+
     // Crystal polygon
     ctx.fillStyle = `rgba(${glowRGB}, ${pulse})`;
     ctx.strokeStyle = strokeHex;
@@ -349,9 +361,10 @@ export class Crystal {
     ctx.fill();
     ctx.stroke();
 
-    // Inner facet highlight
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.48)";
-    ctx.lineWidth = 1;
+    // Inner facet highlight + soft sweeping glint
+    const glint = 0.38 + Math.sin(time * 3.1) * 0.22;
+    ctx.strokeStyle = `rgba(255, 255, 255, ${glint})`;
+    ctx.lineWidth = 1.15;
     ctx.beginPath();
     ctx.moveTo(0, -34);
     ctx.lineTo(5, -8);

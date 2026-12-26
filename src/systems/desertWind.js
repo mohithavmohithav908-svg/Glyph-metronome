@@ -178,9 +178,10 @@ export class DesertWindSystem {
     // Subtle wind direction telegraph chevrons during WARNING & GUST
     if (isWarning || isGust) {
       const arrowY = 304;
+      const pulse = 0.72 + Math.sin(this.phaseTimer * 8) * 0.28;
       const arrowColor = isGust
-        ? `rgba(240, 146, 86, ${0.42 + this.strength * 0.35})`
-        : "rgba(244, 198, 114, 0.55)";
+        ? `rgba(240, 146, 86, ${(0.42 + this.strength * 0.35) * pulse})`
+        : `rgba(244, 198, 114, ${0.55 * pulse})`;
       const dir = this.direction;
 
       ctx.strokeStyle = arrowColor;

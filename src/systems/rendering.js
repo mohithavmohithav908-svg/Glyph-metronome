@@ -28,6 +28,20 @@ export class Renderer {
       alpha: 0.14 + (index % 5) * 0.06,
     }));
 
+    // Pre-allocated recycled ember pool rising from both courtyard braziers
+    this.embers = Array.from({ length: 24 }, (_, index) => {
+      const brazierX = index % 2 === 0 ? 142 : VIRTUAL_WIDTH - 142;
+      return {
+        originX: brazierX,
+        x: brazierX + ((index * 7) % 16) - 8,
+        y: COURT_BOUNDS.bottom - 58 - ((index * 13) % 70),
+        speedY: 22 + (index % 5) * 8,
+        driftPhase: index * 1.3,
+        life: (index % 10) / 10,
+        radius: 1.2 + (index % 3) * 0.5,
+      };
+    });
+
     this.resize();
   }
 
@@ -83,6 +97,20 @@ export class Renderer {
         mote.y = VIRTUAL_HEIGHT - 110;
       } else if (mote.y > VIRTUAL_HEIGHT - 100) {
         mote.y = 12;
+      }
+    }
+
+    // Recycle brazier embers smoothly with zero allocations
+    const windPush = hasWinds ? 36 : 4;
+    for (const ember of this.embers) {
+      ember.life += dt * 0.42;
+      ember.y -= ember.speedY * dt;
+      ember.x += (Math.sin(ember.life * 7 + ember.driftPhase) * 14 + windPush) * dt;
+
+      if (ember.life >= 1 || ember.y < COURT_BOUNDS.bottom - 200) {
+        ember.life = 0;
+        ember.x = ember.originX + (Math.random() * 14 - 7);
+        ember.y = COURT_BOUNDS.bottom - 60;
       }
     }
   }
@@ -190,6 +218,25 @@ export class Renderer {
     ctx.beginPath();
     ctx.arc(cx, cy, 128, Math.PI * 0.15, Math.PI * 0.85);
     ctx.stroke();
+
+    // Soft atmospheric shaft descending from the eclipsed sun into the sanctum
+    const shaftAlpha = 0.045 + beatPulse * 0.03;
+    const shaft = ctx.createLinearGradient(cx, cy + 40, cx, COURT_BOUNDS.bottom);
+    shaft.addColorStop(
+      0,
+      isWindCourt
+        ? `rgba(204, 108, 62, ${shaftAlpha * 1.2})`
+        : `rgba(217, 156, 82, ${shaftAlpha})`
+    );
+    shaft.addColorStop(1, "rgba(217, 156, 82, 0)");
+    ctx.fillStyle = shaft;
+    ctx.beginPath();
+    ctx.moveTo(cx - 72, cy + 44);
+    ctx.lineTo(cx + 72, cy + 44);
+    ctx.lineTo(cx + 210, COURT_BOUNDS.bottom);
+    ctx.lineTo(cx - 210, COURT_BOUNDS.bottom);
+    ctx.closePath();
+    ctx.fill();
   }
 
   _drawDistantMesas(ctx) {
@@ -401,6 +448,24 @@ export class Renderer {
       ctx.fillStyle = "rgba(255, 224, 152, 0.85)";
       ctx.beginPath();
       ctx.arc(bx, floorY - 58, 4.5 * flicker, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle warm bounce pool along the sandstone floor beneath each brazier
+      const floorPool = ctx.createRadialGradient(bx, floorY + 2, 4, bx, floorY + 2, 68 * flicker);
+      floorPool.addColorStop(0, "rgba(232, 134, 48, 0.16)");
+      floorPool.addColorStop(1, "rgba(232, 134, 48, 0)");
+      ctx.fillStyle = floorPool;
+      ctx.beginPath();
+      ctx.ellipse(bx, floorY + 2, 68 * flicker, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Draw recycled rising embers
+    for (const ember of this.embers) {
+      const alpha = Math.max(0, (1 - ember.life) * 0.72);
+      ctx.fillStyle = `rgba(255, 198, 108, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(ember.x, ember.y, ember.radius, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
