@@ -30,9 +30,9 @@
         <div class="hud-card hud-card-tempo">
           <span class="hud-label">CADENCE</span>
           <div class="tempo-controls">
-            <button id="btn-tempo-down" class="tempo-btn" type="button" title="Decrease Tempo (↓ / S / -)">&minus;</button>
+            <button id="btn-tempo-down" class="tempo-btn" type="button" title="Decrease Tempo (↓ / S / -)" aria-label="Decrease tempo">&minus;</button>
             <span id="hud-tempo" class="hud-value hud-tempo-value">72 BPM</span>
-            <button id="btn-tempo-up" class="tempo-btn" type="button" title="Increase Tempo (↑ / W / +)">+</button>
+            <button id="btn-tempo-up" class="tempo-btn" type="button" title="Increase Tempo (↑ / W / +)" aria-label="Increase tempo">+</button>
           </div>
         </div>
         <div class="hud-card hud-card-beat">
@@ -80,13 +80,13 @@
           <span class="hud-label">STATE</span>
           <span id="hud-state" class="hud-value">PLAYING</span>
         </div>
-        <button id="btn-audio-settings" class="hud-button" type="button" title="Audio Settings" aria-expanded="false">
+        <button id="btn-audio-settings" class="hud-button" type="button" title="Audio Settings" aria-label="Audio settings" aria-expanded="false">
           &#9881;
         </button>
-        <button id="btn-mute" class="hud-button" type="button" title="Toggle Audio">
+        <button id="btn-mute" class="hud-button" type="button" title="Toggle Audio" aria-label="Toggle audio mute">
           &#9834;
         </button>
-        <button id="btn-pause" class="hud-button" type="button" title="Pause (Esc)">
+        <button id="btn-pause" class="hud-button" type="button" title="Pause (Esc)" aria-label="Pause game">
           &#10074;&#10074;
         </button>
       </div>

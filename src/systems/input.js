@@ -22,6 +22,7 @@ export class InputManager {
     this.justPressed = new Set();
 
     this.pointer = {
+      id: null,
       clientX: 0,
       clientY: 0,
       x: 0,
@@ -69,6 +70,7 @@ export class InputManager {
   clearTransientInputs() {
     this.keysDown.clear();
     this.justPressed.clear();
+    this.pointer.id = null;
     this.pointer.isDown = false;
     this.pointer.justPressed = false;
     this.pointer.justReleased = false;
@@ -95,7 +97,16 @@ export class InputManager {
     this.pointer.justReleased = false;
   }
 
+  _isInteractiveTarget(target) {
+    if (!target || typeof target.closest !== "function") return false;
+    return Boolean(target.closest("button, input, select, textarea, a"));
+  }
+
   _handleKeyDown(event) {
+    if (this._isInteractiveTarget(event.target) && event.code !== "Escape") {
+      return;
+    }
+
     if (this.gameplayActive && PREVENTED_GAMEPLAY_KEYS.has(event.code)) {
       event.preventDefault();
     }
@@ -120,29 +131,36 @@ export class InputManager {
   }
 
   _handlePointerMove(event) {
+    if (this.pointer.id !== null && event.pointerId !== this.pointer.id) return;
     this._updatePointerFromEvent(event);
   }
 
   _handlePointerDown(event) {
-    if (event.button !== 0) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (this.pointer.id !== null && event.pointerId !== this.pointer.id) return;
 
     if (this.gameplayActive) {
       event.preventDefault();
     }
 
+    this.pointer.id = event.pointerId ?? null;
     this._updatePointerFromEvent(event);
     this.pointer.isDown = true;
     this.pointer.justPressed = true;
   }
 
   _handlePointerUp(event) {
+    if (this.pointer.id !== null && event.pointerId !== this.pointer.id) return;
     if (!this.pointer.isDown && !this.pointer.justPressed) return;
     this._updatePointerFromEvent(event);
+    this.pointer.id = null;
     this.pointer.isDown = false;
     this.pointer.justReleased = true;
   }
 
-  _handlePointerCancel() {
+  _handlePointerCancel(event) {
+    if (this.pointer.id !== null && event?.pointerId !== this.pointer.id) return;
+    this.pointer.id = null;
     this.pointer.isDown = false;
     this.pointer.justReleased = true;
   }

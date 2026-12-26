@@ -883,6 +883,13 @@ body {
   color: var(--sand-muted);
 }
 
+/* Clear accessible keyboard focus outlines */
+button:focus-visible,
+input[type="range"]:focus-visible {
+  outline: 2px solid #f4bd72;
+  outline-offset: 2px;
+}
+
 /* ==========================================================================
    Responsive Adjustments
    ========================================================================== */
@@ -973,5 +980,32 @@ body {
   .menu-footer {
     flex-direction: column;
     align-items: center;
+  }
+
+  .audio-settings {
+    top: auto;
+    bottom: 66px;
+    right: 12px;
+  }
+
+  .checkpoint-toast {
+    top: auto;
+    bottom: 120px;
+    right: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .intro-banner {
+    top: auto;
+    bottom: 128px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .objective-panel {
+    width: calc(100vw - 24px);
+    left: 12px;
   }
 }

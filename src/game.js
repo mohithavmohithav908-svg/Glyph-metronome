@@ -125,7 +125,10 @@ export class Game {
   }
 
   _bindEvents() {
-    this._handleResize = () => this.renderer.resize();
+    this._handleResize = () => {
+      this.renderer.resize();
+      this.input.updatePointerWorld();
+    };
     window.addEventListener("resize", this._handleResize);
 
     this.state.onChange((nextState) => this._syncUI(nextState));
