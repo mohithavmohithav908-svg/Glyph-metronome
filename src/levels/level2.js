@@ -20,4 +20,11 @@ export const level2 = Object.freeze({
     tempoSteps: Object.freeze([96, 108, 120]),
     rampRate: 16,
   }),
+  windConfig: Object.freeze({
+    maxForce: 128,
+    calmDuration: 2.6,
+    warningDuration: 1.6,
+    gustDuration: 2.8,
+    cooldownDuration: 1.8,
+  }),
 });

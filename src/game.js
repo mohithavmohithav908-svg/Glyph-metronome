@@ -4,6 +4,7 @@ import { AudioEngine } from "./systems/audio.js";
 import { ObjectiveSystem } from "./systems/objectives.js";
 import { LevelManager } from "./systems/levelManager.js";
 import { RhythmPatternController } from "./systems/rhythmPatterns.js";
+import { DesertWindSystem } from "./systems/desertWind.js";
 import { GameState, StateManager } from "./systems/state.js";
 import { Player } from "./entities/player.js";
 import { BPM_STEP, Metronome } from "./entities/metronome.js";
@@ -37,6 +38,7 @@ export class Game {
       metronome: new Metronome(level1.metronomeConfig),
       crystal: new Crystal(level1.crystalSpawn),
       platforms: new PlatformSystem(level1.platforms ?? []),
+      wind: new DesertWindSystem(Boolean(level1.hasErodingWinds), level1.windConfig ?? null),
     };
 
     this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
@@ -70,6 +72,8 @@ export class Game {
       hudSyncDot: document.getElementById("hud-sync-dot"),
       hudPattern: document.getElementById("hud-pattern"),
       hudWeights: document.getElementById("hud-weights"),
+      hudWindCard: document.getElementById("hud-wind-card"),
+      hudWind: document.getElementById("hud-wind"),
       hudCrystal: document.getElementById("hud-crystal"),
       hudState: document.getElementById("hud-state"),
       objectivePanel: document.getElementById("objective-panel"),
@@ -245,6 +249,7 @@ export class Game {
     this.entities.platforms.applyPattern(this.rhythm.getCurrentPattern());
     this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
     this.entities.crystal.reset(level.crystalSpawn);
+    this.entities.wind.configure(Boolean(level.hasErodingWinds), level.windConfig ?? null);
     this.objectives.configure(level.objectives ?? null);
 
     this._updateHUD();
@@ -413,6 +418,10 @@ export class Game {
       this.entities.metronome.update(dt, this.input);
       this.entities.platforms.update(dt, this.entities.metronome.getBeatState());
       this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
+      const windForce = this.entities.wind.update(dt);
+      if (windForce !== 0) {
+        this.entities.crystal.applyExternalForce(windForce);
+      }
       this.entities.crystal.update(dt, this.elapsedTime, this.input);
       const outcomeCheck = this.objectives.update(dt, {
         normalizedWeights: this.entities.metronome.getNormalizedWeights(),
@@ -422,6 +431,7 @@ export class Game {
       this._updateWeightsHUD();
       this._updateSyncHUD();
       this._updatePatternHUD();
+      this._updateWindHUD();
       this._updateCrystalHUD();
       this._updateObjectivesHUD();
 
@@ -586,6 +596,18 @@ export class Game {
     this.ui.hudPattern.classList.toggle("hud-pattern-miss", snap.lastBeatResult === "miss");
   }
 
+  _updateWindHUD() {
+    if (!this.ui.hudWindCard || !this.ui.hudWind) return;
+    const snap = this.entities.wind.getSnapshot();
+    this.ui.hudWindCard.classList.toggle("hidden", !snap.enabled);
+    if (!snap.enabled) return;
+
+    const dir = snap.direction > 0 ? "→" : "←";
+    this.ui.hudWind.textContent = `${snap.phase} ${dir} ${snap.percent}%`;
+    this.ui.hudWind.classList.toggle("hud-wind-warning", snap.isWarning);
+    this.ui.hudWind.classList.toggle("hud-wind-gust", snap.isGusting);
+  }
+
   _updateHUD() {
     if (this.ui.hudLevelLabel) {
       this.ui.hudLevelLabel.textContent = `COURT ${this.currentLevel.id} / ${this.levels.length}`;
@@ -598,6 +620,7 @@ export class Game {
     this._updateWeightsHUD();
     this._updateSyncHUD();
     this._updatePatternHUD();
+    this._updateWindHUD();
     this._updateCrystalHUD();
     this._updateObjectivesHUD();
 

@@ -129,6 +129,9 @@ export class Renderer {
     }
 
     this._drawForegroundStones(ctx);
+    if (entities?.wind) {
+      entities.wind.render(ctx);
+    }
     this._drawDust(ctx, level?.hasErodingWinds);
 
     ctx.restore();

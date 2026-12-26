@@ -185,6 +185,19 @@ body {
   color: #ee7d5c;
 }
 
+.hud-card-wind {
+  min-width: 138px;
+  border-color: rgba(208, 112, 62, 0.42);
+}
+
+.hud-wind-warning {
+  color: #f4bd72;
+}
+
+.hud-wind-gust {
+  color: #f0825a;
+}
+
 /* ==========================================================================
    Objective Tracker & Outcome Animations
    ========================================================================== */
