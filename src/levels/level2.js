@@ -53,20 +53,20 @@ export const level2 = Object.freeze({
     rampRate: 16,
   }),
   windConfig: Object.freeze({
-    maxForce: 128,
-    calmDuration: 2.6,
-    warningDuration: 1.6,
-    gustDuration: 2.8,
-    cooldownDuration: 1.8,
+    maxForce: 118,
+    calmDuration: 2.8,
+    warningDuration: 1.8,
+    gustDuration: 2.6,
+    cooldownDuration: 1.9,
   }),
   crystalConfig: Object.freeze({
     windSensitivity: 1.0,
-    beamWindTorque: 0.0045,
-    linearDamping: 1.85,
-    playerTiltTorque: 2.75,
+    beamWindTorque: 0.0042,
+    linearDamping: 1.9,
+    playerTiltTorque: 2.8,
   }),
   puzzleConfig: Object.freeze({
-    edgeGraceDuration: 1.6,
+    edgeGraceDuration: 1.8,
     steps: Object.freeze([
       Object.freeze({
         id: "seal_cadence",
