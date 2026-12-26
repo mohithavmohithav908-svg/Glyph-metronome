@@ -791,6 +791,30 @@ body {
   color: var(--bone-dim);
 }
 
+.checkpoint-toast {
+  position: fixed;
+  top: 90px;
+  right: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  color: #c8f7ee;
+  background: rgba(18, 36, 33, 0.9);
+  border: 1px solid rgba(138, 232, 215, 0.58);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.52);
+  pointer-events: none;
+  z-index: 15;
+  animation: panel-rise 220ms ease-out;
+}
+
+.checkpoint-glyph {
+  color: #8ae8d7;
+}
+
 .level-card:hover,
 .level-card:focus-visible {
   outline: none;

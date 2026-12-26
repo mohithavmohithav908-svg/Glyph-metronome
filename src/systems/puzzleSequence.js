@@ -45,6 +45,41 @@ export class PuzzleSequenceSystem {
     }));
   }
 
+  /**
+   * Restores previously sealed glyph steps cleanly on checkpoint recovery.
+   */
+  restoreProgress({ completedIds = [], activeIndex = 0 } = {}) {
+    if (!this.enabled) return;
+
+    const idSet = new Set(Array.isArray(completedIds) ? completedIds : []);
+    this.completed = false;
+    this.failed = false;
+    this.outcomeLocked = false;
+    this.outcomeEmitted = false;
+    this.edgeTimer = 0;
+
+    for (const step of this.steps) {
+      if (idSet.has(step.id)) {
+        step.completed = true;
+        step.progress = step.target;
+        step.flash = 0;
+      } else {
+        step.completed = false;
+        step.progress = 0;
+        step.flash = 0;
+      }
+    }
+
+    const firstIncomplete = this.steps.findIndex((step) => !step.completed);
+    if (firstIncomplete === -1) {
+      this.activeIndex = Math.max(0, this.steps.length - 1);
+      this.completed = true;
+      this.outcomeLocked = true;
+    } else {
+      this.activeIndex = Math.min(Math.max(0, activeIndex), firstIncomplete);
+    }
+  }
+
   getActiveStep() {
     if (!this.enabled || this.completed) return null;
     return this.steps[this.activeIndex] ?? null;

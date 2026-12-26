@@ -165,4 +165,33 @@ export class ObjectiveSystem {
       objectives: this.objectives.map((obj) => ({ ...obj })),
     };
   }
+
+  /**
+   * Restores completed objective IDs cleanly after checkpoint recovery.
+   */
+  restoreCompletedIds(completedIds = []) {
+    if (!this.enabled || !Array.isArray(completedIds)) return;
+
+    const idSet = new Set(completedIds);
+    this.outcome = null;
+    this.outcomeLocked = false;
+    this.edgeTimer = 0;
+
+    for (const obj of this.objectives) {
+      if (idSet.has(obj.id)) {
+        obj.completed = true;
+        obj.progress = obj.target;
+        if (obj.id === "match_cadence") {
+          this.matchedBeats = obj.target;
+        } else if (obj.id === "steady_crystal") {
+          this.steadyTime = obj.target;
+        }
+      } else {
+        obj.completed = false;
+        obj.progress = 0;
+        if (obj.id === "match_cadence") this.matchedBeats = 0;
+        if (obj.id === "steady_crystal") this.steadyTime = 0;
+      }
+    }
+  }
 }

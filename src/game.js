@@ -6,6 +6,7 @@ import { LevelManager } from "./systems/levelManager.js";
 import { RhythmPatternController } from "./systems/rhythmPatterns.js";
 import { DesertWindSystem } from "./systems/desertWind.js";
 import { PuzzleSequenceSystem } from "./systems/puzzleSequence.js";
+import { CheckpointManager } from "./systems/checkpoints.js";
 import { GameState, StateManager } from "./systems/state.js";
 import { Player } from "./entities/player.js";
 import { BPM_STEP, Metronome } from "./entities/metronome.js";
@@ -46,6 +47,9 @@ export class Game {
     this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
     this.entities.metronome.setBeatListener((beat) => this._handleBeat(beat));
     this.objectives = new ObjectiveSystem(level1.objectives ?? null);
+    this.checkpoints = new CheckpointManager();
+    this.checkpoints.reset(level1.id);
+    this.checkpointToastTimer = null;
     this.rhythm = new RhythmPatternController(level1.rhythmConfig ?? null);
     this.rhythm.configure(level1.rhythmConfig ?? null, level1.baseBpm);
     this.entities.platforms.applyPattern(this.rhythm.getCurrentPattern());
@@ -110,6 +114,8 @@ export class Game {
       transitionEyebrow: document.getElementById("transition-eyebrow"),
       transitionTitle: document.getElementById("transition-title"),
       transitionSubtitle: document.getElementById("transition-subtitle"),
+      checkpointToast: document.getElementById("checkpoint-toast"),
+      checkpointToastText: document.getElementById("checkpoint-toast-text"),
     };
   }
 
@@ -175,6 +181,13 @@ export class Game {
         const nextLevel = this.levelManager.getNextLevel(this.currentLevel.id);
         const targetId = nextLevel ? nextLevel.id : this.currentLevel.id;
         if (this.loadLevel(targetId, { showTransition: true })) {
+          this.state.setState(GameState.PLAYING);
+        }
+      } else if (
+        this.state.is(GameState.GAME_OVER) &&
+        this.checkpoints.hasCheckpoint(this.currentLevel.id)
+      ) {
+        if (this.restoreFromCheckpoint()) {
           this.state.setState(GameState.PLAYING);
         }
       } else {
@@ -255,6 +268,8 @@ export class Game {
     this.entities.wind.configure(Boolean(level.hasErodingWinds), level.windConfig ?? null);
     this.entities.puzzle.configure(level.puzzleConfig ?? null);
     this.objectives.configure(level.objectives ?? null);
+    this.checkpoints.reset(level.id);
+    this.ui.checkpointToast?.classList.add("hidden");
 
     this._updateHUD();
     this._syncIntroBanner(this.state.getState());
@@ -265,6 +280,97 @@ export class Game {
     }
 
     return true;
+  }
+
+  restoreFromCheckpoint() {
+    const snap = this.checkpoints.getLatest(this.currentLevel.id);
+    if (!snap) return false;
+
+    const level = this.currentLevel;
+    this.beatPopTimer = 0;
+
+    // Reset temporary physics & timing states cleanly
+    this.entities.player.reset(level.playerSpawn);
+    this.entities.metronome.configure({ ...level.metronomeConfig, bpm: snap.bpm });
+    this.rhythm.configure(level.rhythmConfig ?? null, snap.bpm);
+    this.entities.platforms.configure(level.platforms ?? []);
+    this.entities.platforms.applyPattern(this.rhythm.getCurrentPattern());
+    this.entities.metronome.setTargetZones(this.entities.platforms.getTargetZones());
+    this.entities.crystal.reset(level.crystalSpawn, level.crystalConfig ?? null);
+    this.entities.wind.configure(Boolean(level.hasErodingWinds), level.windConfig ?? null);
+
+    // Restore validated progress from the checkpoint
+    if (snap.kind === "puzzle") {
+      this.entities.puzzle.restoreProgress({
+        completedIds: snap.completedIds,
+        activeIndex: snap.activeIndex,
+      });
+    } else {
+      this.objectives.restoreCompletedIds(snap.completedIds);
+    }
+
+    this._updateHUD();
+    this._showCheckpointToast("PROGRESS RESTORED");
+    return true;
+  }
+
+  _checkCheckpointActivation() {
+    const levelId = this.currentLevel.id;
+    const bpm = this.entities.metronome.getBpm();
+
+    if (this.entities.puzzle.enabled) {
+      const pSnap = this.entities.puzzle.getSnapshot();
+      const completedIds = pSnap.steps.filter((s) => s.completed).map((s) => s.id);
+      if (completedIds.length > 0 && !pSnap.completed) {
+        const lastSeal = pSnap.steps.filter((s) => s.completed).at(-1);
+        const activated = this.checkpoints.activate({
+          id: `l${levelId}_${lastSeal.id}`,
+          label: `CHECKPOINT: SEAL ${lastSeal.glyph}`,
+          levelId,
+          kind: "puzzle",
+          completedIds,
+          activeIndex: pSnap.activeIndex,
+          bpm,
+        });
+        if (activated) {
+          this._showCheckpointToast(`CHECKPOINT: SEAL ${lastSeal.glyph}`);
+        }
+      }
+      return;
+    }
+
+    const oSnap = this.objectives.getSnapshot();
+    if (oSnap.enabled && oSnap.completedCount >= 2 && oSnap.completedCount < oSnap.totalCount) {
+      const completedIds = oSnap.objectives.filter((o) => o.completed).map((o) => o.id);
+      const activated = this.checkpoints.activate({
+        id: `l${levelId}_mid`,
+        label: "CHECKPOINT SAVED",
+        levelId,
+        kind: "objectives",
+        completedIds,
+        activeIndex: 0,
+        bpm,
+      });
+      if (activated) {
+        this._showCheckpointToast("CHECKPOINT SAVED");
+      }
+    }
+  }
+
+  _showCheckpointToast(text) {
+    if (!this.ui.checkpointToast) return;
+    if (this.checkpointToastTimer !== null) {
+      clearTimeout(this.checkpointToastTimer);
+      this.checkpointToastTimer = null;
+    }
+    if (this.ui.checkpointToastText) {
+      this.ui.checkpointToastText.textContent = text;
+    }
+    this.ui.checkpointToast.classList.remove("hidden");
+    this.checkpointToastTimer = window.setTimeout(() => {
+      this.ui.checkpointToast?.classList.add("hidden");
+      this.checkpointToastTimer = null;
+    }, 2200);
   }
 
   _showLevelTransition(level) {
@@ -443,6 +549,7 @@ export class Game {
       this._updateWindHUD();
       this._updateCrystalHUD();
       this._updateObjectivesHUD();
+      this._checkCheckpointActivation();
 
       if (outcomeCheck.justResolved) {
         if (outcomeCheck.outcome === "WIN") {
@@ -732,10 +839,15 @@ export class Game {
       [GameState.GAME_OVER]: {
         eyebrow: "CRYSTAL SHATTERED",
         title: "COURT FAILED",
-        message:
-          "The crystal lingered too long at the beam's edge. Steady it with Q / E and try again.",
-        primary: "RETRY",
-        secondary: null,
+        message: this.checkpoints.hasCheckpoint(this.currentLevel.id)
+          ? `Checkpoint available (${this.checkpoints.getLatest(this.currentLevel.id).label}). Recover sealed progress or restart the court.`
+          : "The crystal lingered too long at the beam's edge. Steady it with Q / E and try again.",
+        primary: this.checkpoints.hasCheckpoint(this.currentLevel.id)
+          ? "RESUME CHECKPOINT"
+          : "RETRY",
+        secondary: this.checkpoints.hasCheckpoint(this.currentLevel.id)
+          ? "RESTART COURT"
+          : null,
         outcomeClass: "outcome-lose",
       },
       [GameState.CAMPAIGN_COMPLETE]: {
@@ -778,6 +890,10 @@ export class Game {
     if (this.transitionFadeTimer !== null) {
       clearTimeout(this.transitionFadeTimer);
       this.transitionFadeTimer = null;
+    }
+    if (this.checkpointToastTimer !== null) {
+      clearTimeout(this.checkpointToastTimer);
+      this.checkpointToastTimer = null;
     }
     window.removeEventListener("resize", this._handleResize);
     this.input.dispose();
